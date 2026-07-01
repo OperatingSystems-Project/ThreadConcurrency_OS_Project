@@ -52,7 +52,6 @@ int main() {
     }
     
     if (resources_size > 0) {
-        // Usa .name coerentemente con KitchenResource
         printf("Prima risorsa disponibile: %s | Quantità totale: %d\n", 
                resources[0].name, resources[0].total_quantity);
     }
