@@ -1,0 +1,43 @@
+#!/bin/bash
+
+if [[ $# -ne 1 ]]; then             #se non passo argomenti o se ne passo più di uno, stampo messaggio di errore e esco
+    echo "Usage: $0 <command>"
+    exit 1
+fi
+
+command="$1"
+
+case "$command" in
+    "build")
+        echo "Building the project..."
+        if  [[ ! -f code/src/parser.c || ! -f code/src/main.c ]]; then
+            echo "Source files not found. Please ensure parser.c and main.c exist in code/src/."
+            exit 2
+        fi
+        gcc code/src/parser.c code/src/main.c -lpthread -o ristorante       #compila i file e unisce tutto nell'eseguibile ristorante (linker)
+        ;;
+    "clean")
+        echo "Cleaning the project..."
+        if [[ -f ristorante ]]; then
+            rm -f ristorante
+            echo "Executable removed."
+        else
+            echo "No executable found to remove."
+            exit 2
+        fi
+        ;;
+    "run")
+        echo "Running the project..."
+        if [[ ! -f ristorante ]]; then
+            echo "Executable not found. Please build the project first."
+            exit 2
+        else
+            ./ristorante
+        fi
+        ;;
+    *)
+        echo "Invalid command. Use 'build', 'clean', or 'run'."
+        exit 1
+        ;;
+esac
+

@@ -5,6 +5,33 @@
 #include "../included/parser.h"
 
 int main() {
+    //configurazione variabili d'ambiente
+    char *cooks_env = getenv("NUM_COOKS");
+    char *waiters_env = getenv("NUM_WAITERS");
+    char *max_customers_sim_env = getenv("MAX_CUSTOMERS");
+    char *total_customers_env = getenv("TOTAL_CUSTOMERS");
+    char *menu_file_env = getenv("MENU_FILE");
+    char *resources_file_env = getenv("RESOURCES_FILE");
+    char *game_speed_env = getenv("GAME_SPEED");
+    char *random_seed_env = getenv("RANDOM_SEED");
+
+    int num_cooks;
+    int num_waiters;
+    int max_customers;
+    int total_customers;
+    char menu_file[128];
+    char resources_file[128];
+    int game_speed;
+    int random_seed;
+
+    if (cooks_env != NULL) {
+        num_cooks = atoi(cooks_env);
+    } else {
+        fprintf(stderr, "ERRORE: variabile MAX_COOKS non impostata!\n");
+        return EXIT_FAILURE;
+    }
+
+
     // vettori per i dati e i contatori
     Dish menu[MAX_MENU_SIZE];
     int menu_size = 0;
