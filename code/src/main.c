@@ -32,6 +32,17 @@ int main() {
     }
 
 
+    if (waiters_env != NULL) {
+        num_waiters = atoi(waiters_env);
+    } else {
+        fprintf(stderr, "ERRORE: variabile NUM_WAITERS non impostata!\n");
+        return EXIT_FAILURE;
+    }
+
+    printf("num_cooks=%d", num_cooks);
+    printf("num_waiters=%d", num_waiters);
+
+
     // vettori per i dati e i contatori
     Dish menu[MAX_MENU_SIZE];
     int menu_size = 0;
@@ -39,11 +50,20 @@ int main() {
     KitchenResource resources[MAX_RESOURCES_SIZE];
     int resources_size = 0;
 
-    printf("AVVIO SIMULATORE RISTORANTE\n\n");
+   printf("AVVIO SIMULATORE RISTORANTE\n\n");
 
-    // traduco menu
+    // --- AGGIUNGI QUESTO BLOCCO DI DEBUG ---
+    printf("[DEBUG C] Cartella di esecuzione attuale:\n");
+    system("pwd");
+    printf("[DEBUG C] File presenti in questa cartella:\n");
+    system("ls -la");
+    printf("[DEBUG C] Contenuto della variabile MENU_FILE: %s\n\n", menu_file_env);
+    // ----------------------------------------
+
+    const char *target_menu = (menu_file_env != NULL) ? menu_file_env : "menu.csv";
+
     printf("lettura del file menu.csv in corso...\n");
-    int menu_status = parse_menu("menu.csv", menu, &menu_size);
+    int menu_status = parse_menu(menu_file, menu, &menu_size);
 
     if (menu_status != SUCCESS) {
         if (menu_status == MALFORMED_CSV) {
@@ -58,7 +78,7 @@ int main() {
 
     // traduco risorse cucina
     printf("Lettura del file resources.csv in corso...\n");
-    int res_status = parse_resources("resources.csv", resources, &resources_size);
+    int res_status = parse_resources(resources_file, resources, &resources_size);
 
     if (res_status != SUCCESS) {
         if (res_status == MALFORMED_CSV) {
