@@ -27,7 +27,7 @@ int main() {
     if (cooks_env != NULL) {
         num_cooks = atoi(cooks_env);
     } else {
-        fprintf(stderr, "ERRORE: variabile MAX_COOKS non impostata!\n");
+        fprintf(stderr, "ERRORE: variabile NUM_COOKS non impostata!\n");
         return EXIT_FAILURE;
     }
 

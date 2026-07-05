@@ -1,6 +1,8 @@
 #ifndef RESTAURANT_H
 #define RESTAURANT_H
 
+#include <stdbool.h>
+
 #define MAX_NAME_LEN 64  //massimo reale=19, impostiamo 64 per dare margine futuro
 #define MAX_REQ_PER_DISH 10  //stessa cosa che vale per sopra
 #define MAX_MENU_SIZE 50
@@ -27,6 +29,10 @@ typedef struct {
     int total_quantity;
     int available_quantity;
     int clean_time;
+    bool dirty;
+    int consecutive_dirty_uses;
+    
+    
 } KitchenResource;
 
 #endif 
