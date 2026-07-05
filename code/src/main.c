@@ -19,8 +19,6 @@ int main() {
     int num_waiters;
     int max_customers;
     int total_customers;
-    char menu_file[128];
-    char resources_file[128];
     int game_speed;
     int random_seed;
 
@@ -61,15 +59,16 @@ int main() {
     // ----------------------------------------
 
     const char *target_menu = (menu_file_env != NULL) ? menu_file_env : "menu.csv";
+    const char *target_resources = (resources_file_env != NULL) ? resources_file_env : "resources.csv";
 
-    printf("lettura del file menu.csv in corso...\n");
-    int menu_status = parse_menu(menu_file, menu, &menu_size);
+    printf("lettura del file %s in corso...\n", target_menu);
+    int menu_status = parse_menu(target_menu, menu, &menu_size);
 
     if (menu_status != SUCCESS) {
         if (menu_status == MALFORMED_CSV) {
-            fprintf(stderr, "ERRORE: Il file menu.csv è malformato!\n");
+            fprintf(stderr, "ERRORE: Il file %s è malformato!\n", target_menu);
         } else {
-            fprintf(stderr, "ERRORE: Impossibile aprire menu.csv!\n");
+            fprintf(stderr, "ERRORE: Impossibile aprire %s!\n", target_menu);
         }
         return EXIT_FAILURE;
     }
@@ -77,14 +76,14 @@ int main() {
 
 
     // traduco risorse cucina
-    printf("Lettura del file resources.csv in corso...\n");
-    int res_status = parse_resources(resources_file, resources, &resources_size);
+    printf("Lettura del file %s in corso...\n", target_resources);
+    int res_status = parse_resources(target_resources, resources, &resources_size);
 
     if (res_status != SUCCESS) {
         if (res_status == MALFORMED_CSV) {
-            fprintf(stderr, "ERRORE: Il file resources.csv è malformato!\n");
+            fprintf(stderr, "ERRORE: Il file %s è malformato!\n", target_resources);
         } else {
-            fprintf(stderr, "ERRORE: Impossibile aprire resources.csv!\n");
+            fprintf(stderr, "ERRORE: Impossibile aprire %s!\n", target_resources);
         }
         return EXIT_FAILURE;
     }
