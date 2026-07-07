@@ -3,7 +3,6 @@
 
 #include <pthread.h>
 
-
 #define MAX_NAME_LEN 64  //massimo reale=19, impostiamo 64 per dare margine futuro
 #define MAX_REQ_PER_DISH 10  //stessa cosa che vale per sopra
 
@@ -15,21 +14,27 @@
 // quindi 20 non basterebbe più: alziamo il limite lasciando margine futuro.
 #define MAX_RESOURCES_SIZE 64
 
-//struct per singola risorsa cucina (rappresenta UNA unità fisica, es. un singolo pentolino)
+typedef struct {
+    pthread_mutex_t mutex_res;
+    int consecutive_dirty_uses;
+} ResourceUnit;
+
 typedef struct {
     char name[MAX_NAME_LEN];
-    pthread_mutex_t mutex_res;
     int clean_time;
-    int consecutive_dirty_uses;
-} Resource;
+    int total_quantity;
+    ResourceUnit units[MAX_RESOURCES_SIZE];
+} ResourceGroup;
 
-//struct per piatto
 typedef struct {
     char name[MAX_NAME_LEN];
     int price;
     int cooking_time;
-    Resource resources[MAX_REQ_PER_DISH];
+    char required_resources[MAX_REQ_PER_DISH][MAX_NAME_LEN];
+    int req_count; // Quante risorse diverse servono
     int ID_client; 
 } Dish;
+
+void converti_env(int *var, char *env_var);
 
 #endif 

@@ -4,6 +4,7 @@
 #include "../included/error_codes.h"
 #include "../included/parser.h"
 
+
 int main() {
     //configurazione variabili d'ambiente
     char *cooks_env = getenv("NUM_COOKS");
@@ -22,22 +23,19 @@ int main() {
     int game_speed;
     int random_seed;
 
-    if (cooks_env != NULL) {
-        num_cooks = atoi(cooks_env);
-    } else {
-        fprintf(stderr, "ERRORE: variabile NUM_COOKS non impostata!\n");
-        return EXIT_FAILURE;
-    }
-
-    if (waiters_env != NULL) {
-        num_waiters = atoi(waiters_env);
-    } else {
-        fprintf(stderr, "ERRORE: variabile NUM_WAITERS non impostata!\n");
-        return EXIT_FAILURE;
-    }
+    converti_env(&num_cooks, cooks_env);
+    converti_env(&num_waiters, waiters_env);
+    converti_env(&max_customers, max_customers_sim_env);
+    converti_env(&total_customers, total_customers_env);
+    converti_env(&game_speed, game_speed_env);
+    converti_env(&random_seed, random_seed_env);
 
     printf("num_cooks=%d\n", num_cooks);
     printf("num_waiters=%d\n", num_waiters);
+    printf("max_customers=%d\n", max_customers);
+    printf("total_customers=%d\n", total_customers);
+    printf("game_speed=%d\n", game_speed);
+    printf("random_seed=%d\n", random_seed);
 
     // percorso effettivo dei file: uso SEMPRE questi puntatori, mai buffer non inizializzati
     const char *menu_path = (menu_file_env != NULL) ? menu_file_env : "menu.csv";

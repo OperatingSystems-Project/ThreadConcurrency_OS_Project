@@ -10,11 +10,11 @@ command="$1"
 case "$command" in
     "build")
         echo "Building the project..."
-        if  [[ ! -f code/src/parser.c || ! -f code/src/main.c ]]; then
+        if  [[ ! -f code/src/parser.c || ! -f code/src/main.c || ! -f code/src/restaurant.c ]]; then
             echo "Source files not found. Please ensure parser.c and main.c exist in code/src/."
             exit 2
         fi
-        gcc code/src/parser.c code/src/main.c -lpthread -o ristorante       #compila i file e unisce tutto nell'eseguibile ristorante (linker)
+        gcc code/src/parser.c code/src/main.c code/src/restaurant.c -lpthread -o ristorante       #compila i file e unisce tutto nell'eseguibile ristorante (linker)
         ;;
     "clean")
         echo "Cleaning the project..."
