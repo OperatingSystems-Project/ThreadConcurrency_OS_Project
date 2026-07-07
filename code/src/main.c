@@ -29,7 +29,6 @@ int main() {
         return EXIT_FAILURE;
     }
 
-
     if (waiters_env != NULL) {
         num_waiters = atoi(waiters_env);
     } else {
@@ -37,69 +36,63 @@ int main() {
         return EXIT_FAILURE;
     }
 
-    printf("num_cooks=%d", num_cooks);
-    printf("num_waiters=%d", num_waiters);
+    printf("num_cooks=%d\n", num_cooks);
+    printf("num_waiters=%d\n", num_waiters);
 
+    // percorso effettivo dei file: uso SEMPRE questi puntatori, mai buffer non inizializzati
+    const char *menu_path = (menu_file_env != NULL) ? menu_file_env : "menu.csv";
+    const char *resources_path = (resources_file_env != NULL) ? resources_file_env : "resources.csv";
 
     // vettori per i dati e i contatori
     Dish menu[MAX_MENU_SIZE];
     int menu_size = 0;
 
-    KitchenResource resources[MAX_RESOURCES_SIZE];
+    Resource resources[MAX_RESOURCES_SIZE];
     int resources_size = 0;
 
-   printf("AVVIO SIMULATORE RISTORANTE\n\n");
+    printf("AVVIO SIMULATORE RISTORANTE\n\n");
 
-    // --- AGGIUNGI QUESTO BLOCCO DI DEBUG ---
-    printf("[DEBUG C] Cartella di esecuzione attuale:\n");
-    system("pwd");
-    printf("[DEBUG C] File presenti in questa cartella:\n");
-    system("ls -la");
-    printf("[DEBUG C] Contenuto della variabile MENU_FILE: %s\n\n", menu_file_env);
-    // ----------------------------------------
-
-    const char *target_menu = (menu_file_env != NULL) ? menu_file_env : "menu.csv";
-    const char *target_resources = (resources_file_env != NULL) ? resources_file_env : "resources.csv";
-
-    printf("lettura del file %s in corso...\n", target_menu);
-    int menu_status = parse_menu(target_menu, menu, &menu_size);
+    printf("Lettura del file %s in corso...\n", menu_path);
+    int menu_status = parse_menu(menu_path, menu, &menu_size);
 
     if (menu_status != SUCCESS) {
         if (menu_status == MALFORMED_CSV) {
-            fprintf(stderr, "ERRORE: Il file %s è malformato!\n", target_menu);
+            fprintf(stderr, "ERRORE: Il file %s è malformato!\n", menu_path);
         } else {
-            fprintf(stderr, "ERRORE: Impossibile aprire %s!\n", target_menu);
+            fprintf(stderr, "ERRORE: Impossibile aprire %s!\n", menu_path);
         }
         return EXIT_FAILURE;
     }
     printf("Menu caricato con successo. Piatti letti: %d\n\n", menu_size);
 
-
     // traduco risorse cucina
-    printf("Lettura del file %s in corso...\n", target_resources);
-    int res_status = parse_resources(target_resources, resources, &resources_size);
+    printf("Lettura del file %s in corso...\n", resources_path);
+    int res_status = parse_resources(resources_path, resources, &resources_size);
 
     if (res_status != SUCCESS) {
         if (res_status == MALFORMED_CSV) {
-            fprintf(stderr, "ERRORE: Il file %s è malformato!\n", target_resources);
+            fprintf(stderr, "ERRORE: Il file %s è malformato (o supera la capacità massima)!\n", resources_path);
         } else {
-            fprintf(stderr, "ERRORE: Impossibile aprire %s!\n", target_resources);
+            fprintf(stderr, "ERRORE: Impossibile aprire %s!\n", resources_path);
         }
         return EXIT_FAILURE;
     }
-    printf("Risorse cucina caricate con successo. Strumenti letti: %d\n\n", resources_size);
-
+    printf("Risorse cucina caricate con successo. Unità totali lette: %d\n\n", resources_size);
 
     // stampa di verifica
     printf("RIEPILOGO DATI CARICATI\n");
     if (menu_size > 0) {
-        printf("Primo piatto in menu: %s | Prezzo: %d€ | Requisiti: %d\n", 
-               menu[0].name, menu[0].price, menu[0].req_count);
+        int req_count = 0;
+        while (req_count < MAX_REQ_PER_DISH && menu[0].resources[req_count].name[0] != '\0') {
+            req_count++;
+        }
+        printf("Primo piatto in menu: %s | Prezzo: %d€ | Requisiti: %d\n",
+               menu[0].name, menu[0].price, req_count);
     }
-    
+
     if (resources_size > 0) {
-        printf("Prima risorsa disponibile: %s | Quantità totale: %d\n", 
-               resources[0].name, resources[0].total_quantity);
+        printf("Prima risorsa disponibile: %s | Tempo pulizia: %d\n",
+               resources[0].name, resources[0].clean_time);
     }
 
     return EXIT_SUCCESS;
