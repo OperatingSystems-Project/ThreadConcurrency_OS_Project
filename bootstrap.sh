@@ -18,24 +18,6 @@ verifica_numero() {
     fi  
 }
 
-verifica_csv() {
-    local file=$1
-    if [[ "$file" == "menu.csv" ]]; then
-        if ! awk -F',' '{if (NF != 4) exit 1}' "$file"; then
-            return 3
-        else
-            return 0
-        fi
-    elif [[ "$file" == "resources.csv" ]]; then
-        if ! awk -F',' '{if (NF != 3) exit 1}' "$file"; then
-            return 3
-        else
-            return 0
-        fi
-    else 
-        return 2
-    fi          
-}
 
 sostituisci_csv() {
     local file=$1
@@ -66,7 +48,6 @@ sostituisci_csv() {
 }
 
 
-
 verifica_env() {
     local file=$1
     if [[ ! -f "$file" ]]; then
@@ -90,17 +71,16 @@ verifica_env() {
 
         #CONTROLLO FILE CSV
             else 
-                verifica_csv "$value"
+                sostituisci_csv "$value" "$key"
                 case $? in
                     0)
+                        export "$key=$value"
                         echo "CSV corretto"
                         ;;
                     2)
-                        echo "Error: Invalid file specified for $key in $file file ($value). Please ensure it is either menu.csv or resources.csv."
                         return 2
                         ;;
                     3)
-                        echo "Error: Invalid format in $value. Please ensure the CSV file has the correct number of comma-separated values."
                         return 3
                         ;;
                 esac

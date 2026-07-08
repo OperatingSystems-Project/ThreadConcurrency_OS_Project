@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include "../included/restaurant.h"
 #include "../included/error_codes.h"
 #include "../included/parser.h"
@@ -22,19 +23,12 @@ int main() {
     int game_speed;
     int random_seed;
 
-    if (cooks_env != NULL) {
-        num_cooks = atoi(cooks_env);
-    } else {
-        fprintf(stderr, "ERRORE: variabile NUM_COOKS non impostata!\n");
-        return EXIT_FAILURE;
-    }
-
-    if (waiters_env != NULL) {
-        num_waiters = atoi(waiters_env);
-    } else {
-        fprintf(stderr, "ERRORE: variabile NUM_WAITERS non impostata!\n");
-        return EXIT_FAILURE;
-    }
+    converti_env(&num_cooks, cooks_env);
+    converti_env(&num_waiters, waiters_env);
+    converti_env(&max_customers, max_customers_sim_env);
+    converti_env(&total_customers, total_customers_env);
+    converti_env(&game_speed, game_speed_env);
+    converti_env(&random_seed, random_seed_env);
 
     printf("num_cooks=%d\n", num_cooks);
     printf("num_waiters=%d\n", num_waiters);
@@ -42,6 +36,17 @@ int main() {
     printf("total_customers=%d\n", total_customers);
     printf("game_speed=%d\n", game_speed);
     printf("random_seed=%d\n", random_seed);
+
+    //registro PID (per status.h)
+    FILE *pid_file = fopen("/tmp/restaurant.pid", "w");
+    if (pid_file == NULL) {
+        fprintf(stderr, "ERRORE: impossibile scrivere /tmp/restaurant.pid!\n");
+        return EXIT_FAILURE;
+    }
+    fprintf(pid_file, "%d\n", getpid());
+    printf("pid file: %d\n", getpid());
+    fclose(pid_file);
+
 
     // percorso effettivo dei file: uso SEMPRE questi puntatori, mai buffer non inizializzati
     const char *menu_path = (menu_file_env != NULL) ? menu_file_env : "menu.csv";
@@ -82,6 +87,29 @@ int main() {
         return EXIT_FAILURE;
     }
     printf("Risorse cucina caricate con successo. Unità totali lette: %d\n\n", resources_size);
+
+    Kitchen kitchen;
+    init_kitchen(&kitchen, menu, menu_size, resources, resources_size, num_cooks, max_customers, total_customers, game_speed);
+
+    pthread_t cook_threads[num_cooks];
+    CookArgs cook_args[num_cooks];
+    for (int i = 0; i < num_cooks; i++) {
+        cook_args[i].cook_id = i;
+        cook_args[i].kitchen = &kitchen;
+        cook_args[i].random_seed = random_seed + i; 
+        pthread_create(&cook_threads[i], NULL, FUNZOINE THREAD, &cook_args[i]);
+    }
+
+    pthread_t waiter_threads[num_waiters];
+    WaiterArgs waiter_args[num_waiters];
+    
+    for (int i = 0; i < num_waiters; i++) {
+        waiter_args[i].waiter_id = i;
+        waiter_args[i].kitchen = &kitchen;
+        waiter_args[i].random_seed = random_seed + num_cooks + i; 
+        pthread_create(&waiter_threads[i], NULL, FUNZIONE THREAD, &waiter_args[i]);
+    }
+
 
     // stampa di verifica
     printf("RIEPILOGO DATI CARICATI\n");

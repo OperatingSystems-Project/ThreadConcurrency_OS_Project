@@ -2,12 +2,14 @@
 #define RESTAURANT_H
 
 #include <pthread.h>
+#include <semaphore.h>
 
 #define MAX_NAME_LEN 64  //massimo reale=19, impostiamo 64 per dare margine futuro
 #define MAX_REQ_PER_DISH 10  //stessa cosa che vale per sopra
 #define MAX_RESOURCE_GROUPS 20 //ipotetico massimo di tipologie di risorse (righe di resources.csv) 
-
 #define MAX_MENU_SIZE 50
+#define MAX_ORDER_SIZE 10   //massimo numero di piatti in un ordine di un cliente
+#define MAX_COOK_QUEUE 50   //massimo numero di comande PER OGNI CUOCO
 
 // MAX_RESOURCES_SIZE non è più "numero di righe di resources.csv" ma "numero massimo
 // di UNITA' FISICHE totali" (es. resources.csv con burner,4 genera 4 struct Resource
@@ -18,8 +20,24 @@
 //costanti solo in fase di testing
 #define PRINT_ALL 1
 
+
+//stato di una risorsa (una unità)
+typedef enum {
+    RES_FREE = 0,   
+    RES_IN_USE,     
+    RES_DIRTY,      
+    RES_CLEANING   
+} ResourceStatus;
+
+typedef enum {
+    CUSTOMER_WAITING = 0,
+    CUSTOMER_SERVED,
+    CUSTOMER_LEFT
+} CustomerStatus;
+
 typedef struct {
     pthread_mutex_t mutex_res;
+    ResourceStatus status;
     int consecutive_dirty_uses;
 } ResourceUnit;
 
@@ -37,8 +55,84 @@ typedef struct {
     char required_resources[MAX_REQ_PER_DISH][MAX_NAME_LEN];
     int req_count; // Quante risorse diverse servono
     int ID_client; 
-} Dish;
+} Dish;     //struttura piato passivo, solo lettura iniziale
+
+typedef struct {
+    int dish_index;    // indice in menu[]
+    int customer_id;
+    int waiter_id;     
+    int ready;         //1 quando piatto pronto
+} AssignedDish; //comanda, assegnato dinamicamente (qunado cliente ordina) 
+
+typedef struct {
+    AssignedDish items[MAX_COOK_QUEUE]; //conteine tutte le comande, buffer circloare
+    int head;
+    int tail;
+    int count;
+    pthread_mutex_t mutex_queue;    //controlla che non ci sia cameriere e cuoco che da/prende comanda nello stesso momento
+    sem_t sem_empty;              //mi dice se ci sono spazi liberi (serve al cameriere) 
+    sem_t sem_full;               //serve al cuoco per sapere se c'è qualcosa da cucinare, qunado camereie insersice una comanda chama sem_post(&sem_full) e svelgia un cucoco
+} CookQueue;
+//NB al moemnto utilizziamo due semafori
+//variabile 1: monitor con condition varibaile-->pthread_cond_t cond_not_empty;
+//variabile 2: usare una lista concatenata e fare malloc e free ogni volta ceh arriva e sparisce una comanda, invece di un array
+
+typedef struct {
+    int id;
+    int order[MAX_ORDER_SIZE];   //indici in menu[]
+    int order_size;
+    int total_price;
+    int patience_level;          //modificato dal customer thread e/o dal waiter thread (intrattenimento)
+    pthread_mutex_t mutex_patience; //per gestire caso in cui cliente vuole abbassare pazienza e cameriere prova ad alzare
+    int dishes_served;      //quanti gliene sono arrivati
+    CustomerStatus status;
+    unsigned int random_seed;  //ogni thread deve avere ilproprio "seme" per il random (NB non usare rand())
+} Customer;
+
+
+typedef struct {
+    int score;
+    pthread_mutex_t mutex_score;        //evita ceh cuochi e clienti modifichino lo score insieme
+    int customers_in_restaurant;
+    int customers_spawned;
+    int customers_total;        //target da raggiungere prima di chiudere
+    int customers_left_unserved;        //andati vai arrabbaiti
+    pthread_mutex_t mutex_counters;     //protegge variabili ingressi e uscite fisiche (2 mutex così persone non rimangono bloccate se si sta agigornando lo score)
+} RestaurantState;
+
+typedef struct {
+    Dish *menu; //solo lettura, come prima
+    int menu_size;
+    ResourceGroup *resources;
+    int resources_size;
+    pthread_mutex_t sink_mutex;   //il lavandino
+    CookQueue *cook_queues;   //array di num_cooks elementi, uno per cuoco
+    int num_cooks;
+    Customer *customers;      //array di max_customers elementi (tavoli)
+    int max_customers;
+    RestaurantState state;
+    int game_speed;
+} Kitchen;  //tutto ciò che e conidiviso tra i thread, creo una sola istanz a
+
+//pthread_create accetta un solo argomento, io devo passarne 2/3-->le impacchetto in una struct e passo il solo puntatore a quella struct
+typedef struct {
+    int cook_id;
+    Kitchen *kitchen;
+    unsigned int random_seed;
+} CookArgs;
+
+typedef struct {
+    int waiter_id;
+    Kitchen *kitchen;
+    unsigned int random_seed;
+} WaiterArgs;
+
+typedef struct {
+    Customer *customer;   //puntatore allo slot già allocato in kitchen->customers
+    Kitchen *kitchen;
+} CustomerArgs;
 
 void converti_env(int *var, char *env_var);
+void init_kitchen(Kitchen *k, Dish *menu, int menu_size, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, int game_speed);
 
-#endif 
+#endif
