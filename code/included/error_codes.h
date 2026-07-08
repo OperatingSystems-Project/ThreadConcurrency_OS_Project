@@ -10,5 +10,6 @@
 #define MALFORMED_CSV       3
 #define INVALID_ORDER       4
 #define RESOURCE_UNAVAILABLE 5
+#define COMPILATION_ERROR    6
 
 #endif

@@ -5,6 +5,7 @@
 
 #define MAX_NAME_LEN 64  //massimo reale=19, impostiamo 64 per dare margine futuro
 #define MAX_REQ_PER_DISH 10  //stessa cosa che vale per sopra
+#define MAX_RESOURCE_GROUPS 20 //ipotetico massimo di tipologie di risorse (righe di resources.csv) 
 
 #define MAX_MENU_SIZE 50
 

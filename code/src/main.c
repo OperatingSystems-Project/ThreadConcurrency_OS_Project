@@ -4,7 +4,6 @@
 #include "../included/error_codes.h"
 #include "../included/parser.h"
 
-
 int main() {
     //configurazione variabili d'ambiente
     char *cooks_env = getenv("NUM_COOKS");
@@ -23,12 +22,19 @@ int main() {
     int game_speed;
     int random_seed;
 
-    converti_env(&num_cooks, cooks_env);
-    converti_env(&num_waiters, waiters_env);
-    converti_env(&max_customers, max_customers_sim_env);
-    converti_env(&total_customers, total_customers_env);
-    converti_env(&game_speed, game_speed_env);
-    converti_env(&random_seed, random_seed_env);
+    if (cooks_env != NULL) {
+        num_cooks = atoi(cooks_env);
+    } else {
+        fprintf(stderr, "ERRORE: variabile NUM_COOKS non impostata!\n");
+        return EXIT_FAILURE;
+    }
+
+    if (waiters_env != NULL) {
+        num_waiters = atoi(waiters_env);
+    } else {
+        fprintf(stderr, "ERRORE: variabile NUM_WAITERS non impostata!\n");
+        return EXIT_FAILURE;
+    }
 
     printf("num_cooks=%d\n", num_cooks);
     printf("num_waiters=%d\n", num_waiters);
@@ -45,7 +51,7 @@ int main() {
     Dish menu[MAX_MENU_SIZE];
     int menu_size = 0;
 
-    Resource resources[MAX_RESOURCES_SIZE];
+    ResourceGroup resources[MAX_RESOURCES_SIZE];
     int resources_size = 0;
 
     printf("AVVIO SIMULATORE RISTORANTE\n\n");
@@ -81,11 +87,8 @@ int main() {
     printf("RIEPILOGO DATI CARICATI\n");
     if (menu_size > 0) {
         int req_count = 0;
-        while (req_count < MAX_REQ_PER_DISH && menu[0].resources[req_count].name[0] != '\0') {
-            req_count++;
-        }
         printf("Primo piatto in menu: %s | Prezzo: %d€ | Requisiti: %d\n",
-               menu[0].name, menu[0].price, req_count);
+        menu[0].name, menu[0].price, menu[0].req_count);
     }
 
     if (resources_size > 0) {

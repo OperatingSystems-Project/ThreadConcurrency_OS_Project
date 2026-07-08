@@ -15,6 +15,10 @@ case "$command" in
             exit 2
         fi
         gcc code/src/parser.c code/src/main.c code/src/restaurant.c -lpthread -o ristorante       #compila i file e unisce tutto nell'eseguibile ristorante (linker)
+        if [ $? -ne 0 ]; then
+            echo "Compilation failed!"
+            exit 6
+        fi
         ;;
     "clean")
         echo "Cleaning the project..."

@@ -56,14 +56,17 @@ int parse_menu(const char *filename, Dish *menu_array, int *menu_size) {
         if (dish->cooking_time <= 0) { fclose(file); return MALFORMED_CSV; }
 
         //estraggo requisiti (nome[:quantità] separati da ;)
-        //NB: non esiste più un campo req_count nella struct Dish, quindi lo slot
-        //libero si riconosce dal nome vuoto (resources[i].name[0] == '\0'),
-        //già garantito dal memset iniziale
+        //li accumulo prima in un buffer temporaneo (non ancora ordinato), poi li
+        //ordino alfabeticamente e infine li copio in dish->required_resources.
+        //req_count tiene traccia di quante entry sono state effettivamente scritte
+        //(sostituisce il vecchio sentinel name[0]=='\0', non più applicabile perché
+        //required_resources è ora un array di char[], non di struct con campo name)
         token = strtok(NULL, ",");  //genera un token con i requisiti tutti uniti
         if (token) {
+            char temp_reqs[MAX_REQ_PER_DISH][MAX_NAME_LEN];
+            int req_idx = 0; //prossimo slot libero nel buffer temporaneo
             char *req_token;
             char *saveptr1;
-            int req_idx = 0; //prossimo slot libero in dish->resources[]
 
             req_token = strtok_r(token, ";", &saveptr1); //genera token separando parti divise da ;
             while (req_token && req_idx < MAX_REQ_PER_DISH) {
@@ -83,14 +86,34 @@ int parse_menu(const char *filename, Dish *menu_array, int *menu_size) {
                 }
 
                 //la quantità richiesta si traduce in altrettante entry ripetute
-                //nell'array (es. burner:2 -> resources[i].name="burner" due volte)
+                //nel buffer temporaneo (es. burner:2 -> "burner" due volte)
                 for (int q = 0; q < quantity && req_idx < MAX_REQ_PER_DISH; q++) {
-                    strncpy(dish->resources[req_idx].name, resource_name, MAX_NAME_LEN - 1);
+                    strncpy(temp_reqs[req_idx], resource_name, MAX_NAME_LEN - 1);
+                    temp_reqs[req_idx][MAX_NAME_LEN - 1] = '\0';
                     req_idx++;
                 }
 
                 req_token = strtok_r(NULL, ";", &saveptr1); //avanzo e cerco prossimo ;
             }
+
+            //ordino alfabeticamente il buffer temporaneo (insertion sort, req_idx <= MAX_REQ_PER_DISH=10)
+            for (int i = 1; i < req_idx; i++) {
+                char key[MAX_NAME_LEN];
+                strncpy(key, temp_reqs[i], MAX_NAME_LEN);
+                int j = i - 1;
+                while (j >= 0 && strcmp(temp_reqs[j], key) > 0) {
+                    strncpy(temp_reqs[j + 1], temp_reqs[j], MAX_NAME_LEN);
+                    j--;
+                }
+                strncpy(temp_reqs[j + 1], key, MAX_NAME_LEN);
+            }
+
+             //copio il risultato ordinato nella struct Dish definitiva
+            for (int i = 0; i < req_idx; i++) {
+                strncpy(dish->required_resources[i], temp_reqs[i], MAX_NAME_LEN - 1);
+                dish->required_resources[i][MAX_NAME_LEN - 1] = '\0';
+            }
+            dish->req_count = req_idx;
         }
         count++;
     }
@@ -100,16 +123,19 @@ int parse_menu(const char *filename, Dish *menu_array, int *menu_size) {
 }
 
 //gemello di sopra ma per le risorse cucina.
-//Ogni riga del csv (resource,quantity,clean_time) viene espansa in "quantity"
-//istanze indipendenti di Resource, ciascuna con il proprio mutex: è così che
-//si modella la disponibilità concorrente di più unità identiche (es. 4 fornelli
-//= 4 struct Resource distinte, lockabili singolarmente).
-int parse_resources(const char *filename, Resource *res_array, int *res_size) {
+//Ogni riga del csv (resource,quantity,clean_time) diventa UNA ResourceGroup
+//(res_array[count], count = indice di riga/tipo di risorsa, limitato da
+//MAX_RESOURCE_GROUPS). Dentro quella ResourceGroup, "quantity" istanze di
+//ResourceUnit vengono inizializzate (units[0..quantity-1], limitate da
+//MAX_RESOURCES_SIZE), ciascuna con il proprio mutex: è così che si modella
+//la disponibilità concorrente di più unità identiche (es. 4 fornelli = 4
+//ResourceUnit distinte dentro la ResourceGroup "burner", lockabili singolarmente).
+int parse_resources(const char *filename, ResourceGroup *res_array, int *res_group_size) {
     FILE *file = fopen(filename, "r");
     if (!file) return FILE_NOT_FOUND; 
 
     char line[256];
-    int count = 0;
+    int count = 0; //numero di ResourceGroup (tipi di risorsa) lette finora
     int is_header = 1;
 
     while (fgets(line, sizeof(line), file)) {
@@ -138,19 +164,23 @@ int parse_resources(const char *filename, Resource *res_array, int *res_size) {
         int clean_time = atoi(token);
         if (clean_time < 0) { fclose(file); return MALFORMED_CSV; }
 
+        if (count >= MAX_RESOURCE_GROUPS) { fclose(file); return MALFORMED_CSV; }
+        if (quantity > MAX_RESOURCES_SIZE) { fclose(file); return MALFORMED_CSV; }
+
+        ResourceGroup *group = &res_array[count];
+        memset(group, 0, sizeof(ResourceGroup));
+        strncpy(group->name, resource_name, MAX_NAME_LEN - 1);
+        group->clean_time = clean_time;
+        group->total_quantity = quantity;
+
         for (int q = 0; q < quantity; q++) {
-            if (count >= MAX_RESOURCES_SIZE) { fclose(file); return MALFORMED_CSV; }
-            Resource *res = &res_array[count];
-            memset(res, 0, sizeof(Resource));
-            strncpy(res->name, resource_name, MAX_NAME_LEN - 1);
-            res->clean_time = clean_time;
-            res->consecutive_dirty_uses = 0;
-            pthread_mutex_init(&res->mutex_res, NULL);
-            count++;
+            group->units[q].consecutive_dirty_uses = 0;
+            pthread_mutex_init(&group->units[q].mutex_res, NULL);
         }
+        count++;
     }
 
-    *res_size = count;
+    *res_group_size = count;
     fclose(file);
     return SUCCESS;
 }
