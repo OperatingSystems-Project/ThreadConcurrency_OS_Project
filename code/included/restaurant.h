@@ -15,6 +15,9 @@
 // quindi 20 non basterebbe più: alziamo il limite lasciando margine futuro.
 #define MAX_RESOURCES_SIZE 64
 
+//costanti solo in fase di testing
+#define PRINT_ALL 1
+
 typedef struct {
     pthread_mutex_t mutex_res;
     int consecutive_dirty_uses;

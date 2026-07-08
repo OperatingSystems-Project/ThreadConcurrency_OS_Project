@@ -51,7 +51,7 @@ int main() {
     Dish menu[MAX_MENU_SIZE];
     int menu_size = 0;
 
-    ResourceGroup resources[MAX_RESOURCES_SIZE];
+    ResourceGroup resources[MAX_RESOURCE_GROUPS];
     int resources_size = 0;
 
     printf("AVVIO SIMULATORE RISTORANTE\n\n");
@@ -85,16 +85,30 @@ int main() {
 
     // stampa di verifica
     printf("RIEPILOGO DATI CARICATI\n");
-    if (menu_size > 0) {
-        int req_count = 0;
-        printf("Primo piatto in menu: %s | Prezzo: %d€ | Requisiti: %d\n",
-        menu[0].name, menu[0].price, menu[0].req_count);
-    }
+    if (PRINT_ALL == 1) {
+        printf("Menu:\n");
+        for (int i = 0; i < menu_size; i++) {
+            printf("Piatto %d: %s | Prezzo: %d€ | Tempo cottura: %d | Requisiti: %d\n",
+                   i + 1, menu[i].name, menu[i].price, menu[i].cooking_time, menu[i].req_count);
+        }
+        printf("\nRisorse cucina:\n");
+        for (int i = 0; i < resources_size; i++) {
+            printf("Risorsa %d: %s | Tempo pulizia: %d | Quantità totale: %d\n",
+                   i + 1, resources[i].name, resources[i].clean_time, resources[i].total_quantity);
+        }
+    } else{
+        if (menu_size > 0) {
+            int req_count = 0;
+            printf("Primo piatto in menu: %s | Prezzo: %d€ | Requisiti: %d\n",
+            menu[0].name, menu[0].price, menu[0].req_count);
+        }
 
-    if (resources_size > 0) {
-        printf("Prima risorsa disponibile: %s | Tempo pulizia: %d\n",
-               resources[0].name, resources[0].clean_time);
+        if (resources_size > 0) {
+            printf("Prima risorsa disponibile: %s | Tempo pulizia: %d\n",
+            resources[0].name, resources[0].clean_time);
+        }
     }
+    
 
     return EXIT_SUCCESS;
 }
