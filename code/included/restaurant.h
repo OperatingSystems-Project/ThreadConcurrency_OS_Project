@@ -46,6 +46,8 @@ typedef struct {
     int clean_time;
     int total_quantity;
     ResourceUnit units[MAX_RESOURCES_SIZE];
+    pthread_mutex_t mutex_group;
+    pthread_cond_t cond_available; // un cuoco aspetta qui finché non c'è una unit libera/sporca da prendere
 } ResourceGroup;
 
 typedef struct {
