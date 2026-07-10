@@ -96,8 +96,11 @@ if [[ $# -eq 0 ]]; then
     case $? in
         0)
             echo "Environment variables loaded successfully."
-            chmod +x build.sh
-            ./build.sh run
+            if [[ ! -f ristorante ]]; then
+                echo "Error: Executable not found. Build the project first."
+                exit 2
+            fi
+            exec ./ristorante
             ;;
         1)
             exit 1

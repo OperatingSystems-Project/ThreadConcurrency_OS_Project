@@ -31,13 +31,9 @@ case "$command" in
         fi
         ;;
     "run")
-        echo "Running the project..."
-        if [[ ! -f ristorante ]]; then
-            echo "Executable not found. Please build the project first."
-            exit 2
-        else
-            ./ristorante
-        fi
+       echo "Running the project via bootstrap..."
+        chmod +x bootstrap.sh
+        ./bootstrap.sh
         ;;
     *)
         echo "Invalid command. Use 'build', 'clean', or 'run'."

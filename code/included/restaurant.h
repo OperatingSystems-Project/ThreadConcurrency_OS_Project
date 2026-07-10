@@ -103,6 +103,7 @@ typedef struct {
     int customers_left_unserved;        //andati via arrabbiati
     pthread_mutex_t mutex_counters;     //protegge variabili ingressi e uscite fisiche (2 mutex così persone non rimangono bloccate se si sta aggiornando lo score)
     sem_t sem_free_spots;  //semaforo che indica quanti posti liberi ci sono nel ristorante (serve al customer thread per capire se può entrare o no)
+    int is_closed; 
 } RestaurantState;
 
 typedef struct {

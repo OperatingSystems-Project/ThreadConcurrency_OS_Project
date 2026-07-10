@@ -132,16 +132,7 @@ int main() {
         }
     }
 
-    //attesa terminazione thread cuochi
-    for (int i = 0; i < num_cooks; i++) {
-        if (pthread_join(cook_threads[i], NULL) != 0) { //controllo sulla riuscita della terminazione del thread
-            fprintf(stderr, "Errore nella terminazione del thread cuoco %d\n", i);
-            exit(EXIT_FAILURE);
-        }
-    }
-
-    
-    //inizializzazione thread camerieri
+  //inizializzazione thread camerieri
     pthread_t waiter_threads[num_waiters];  //tanti thread quanti sono i camerieri
     WaiterArgs *waiter_args = malloc(num_waiters * sizeof(WaiterArgs)); //allocazione dinamica per gli argomenti dei thread camerieri (array di struct
     if (waiter_args == NULL){
@@ -151,7 +142,7 @@ int main() {
     //creazione dei thread camerieri
     for (int i = 0; i < num_waiters; i++) {
         waiter_args[i].kitchen = &kitchen;
-        waiter_args[i].random_seed = random_seed;
+        waiter_args[i].random_seed = random_seed + num_cooks + i;
         waiter_args[i].waiter_id = i;   //inizializzo l'ID del cameriere per ogni thread (al momento solo nell'argomento, poi nei thread)
 
         if (pthread_create(&waiter_threads[i], NULL, waiter_t, &waiter_args[i]) != 0){
@@ -160,15 +151,6 @@ int main() {
         }
     }
 
-    //attesa terminazione thread camerieri
-    for (int i = 0; i < num_waiters; i++) {
-        if (pthread_join(waiter_threads[i], NULL) != 0) { //controllo sulla riuscita della terminazione del thread
-            fprintf(stderr, "Errore nella terminazione del thread cameriere %d\n", i);
-            exit(EXIT_FAILURE);
-        }
-    }
-
-    
     //inizializzazione thread clienti
     pthread_t customer_threads[max_customers];  //tanti thread quanti sono i clienti
     CustomerArgs *customer_args = malloc(max_customers * sizeof(CustomerArgs)); //allocazione dinamica per gli argomenti dei thread clienti (array di struct CustomerArgs, uno per ogni thread)
@@ -197,7 +179,7 @@ int main() {
 
         customer_args[free_slot].kitchen = &kitchen;
         customer_args[free_slot].customer = &kitchen.customers[free_slot];
-        customer_args[free_slot].random_seed = random_seed;
+        customer_args[free_slot].random_seed = random_seed + kitchen.customers[free_slot].id;
         pthread_mutex_unlock(&kitchen.state.mutex_counters);
 
         pthread_create(&customer_threads[free_slot], NULL, customer_t, &customer_args[free_slot]); //creo il thread cliente e passo l'argomento corrispondente
@@ -220,8 +202,33 @@ int main() {
         active_customers = kitchen.state.customers_in_restaurant;
         pthread_mutex_unlock(&kitchen.state.mutex_counters);
     }
-
     printf("Il ristorante è vuoto. Chiusura in corso...\n");
+
+    pthread_mutex_lock(&kitchen.state.mutex_counters);
+    kitchen.state.is_closed = 1;
+    pthread_mutex_unlock(&kitchen.state.mutex_counters);
+
+    for (int i = 0; i < num_cooks; i++) {
+        sem_post(&kitchen.cook_queues[i].sem_full);
+    }
+    
+    //attesa terminazione thread cuochi
+    for (int i = 0; i < num_cooks; i++) {
+        if (pthread_join(cook_threads[i], NULL) != 0) { //controllo sulla riuscita della terminazione del thread
+            fprintf(stderr, "Errore nella terminazione del thread cuoco %d\n", i);
+            exit(EXIT_FAILURE);
+        }
+    }
+
+    //attesa terminazione thread camerieri
+    for (int i = 0; i < num_waiters; i++) {
+        if (pthread_join(waiter_threads[i], NULL) != 0) { //controllo sulla riuscita della terminazione del thread
+            fprintf(stderr, "Errore nella terminazione del thread cameriere %d\n", i);
+            exit(EXIT_FAILURE);
+        }
+    }
+
+
 
     //liberazione memoria allocata dinamicamente
     free(cook_args);

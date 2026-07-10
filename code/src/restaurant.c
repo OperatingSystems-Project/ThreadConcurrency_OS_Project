@@ -27,6 +27,7 @@ void init_kitchen(Kitchen *k, Dish *menu, int menu_size, ResourceGroup *resource
     k->num_cooks = num_cooks;
     k->max_customers = max_customers;
     k->game_speed = game_speed;
+    k->state.is_closed = 0;
 
     pthread_mutex_init(&k->sink_mutex, NULL);
     pthread_mutex_init(&k->state.mutex_score, NULL);
@@ -61,6 +62,13 @@ void init_kitchen(Kitchen *k, Dish *menu, int menu_size, ResourceGroup *resource
 
     for (int i = 0; i < max_customers; i++) {
         k->customers[i].status = NOT_PRESENT;
+        k->customers[i].dishes_served = 0;
+        k->customers[i].total_price = 0;
+        k->customers[i].order_size = 0;
+        pthread_mutex_init(&k->customers[i].mutex_patience, NULL);
+    }
+    for (int i = 0; i < max_customers; i++) {
+        k->customers[i].status = NOT_PRESENT;
     }
 }
 
@@ -68,8 +76,21 @@ void *cook_t(void *arg){
     CookArgs *cook_arg = (CookArgs *)arg;
     int cook_id = cook_arg->cook_id;
     Kitchen *kitchen = cook_arg->kitchen;
-
     printf("Cook thread started, cook_id=%d\n", cook_id);
+
+    while(1){
+        sem_wait(&kitchen->cook_queues[cook_id].sem_full);
+        pthread_mutex_lock(&kitchen->state.mutex_counters);
+        int closed = kitchen->state.is_closed;
+        pthread_mutex_unlock(&kitchen->state.mutex_counters);
+
+        if(closed){
+            printf("Il cuoco %d ha finito il turno e va a casa.\n", cook_id);
+            break;
+        }
+        
+        //qui aggiungeremo la logica del cuoco, estrai ordine, blocco mmutex, cucina, rilascio
+    }
     pthread_exit(NULL);
 }
 
@@ -78,8 +99,23 @@ void *waiter_t(void *arg){
     int waiter_id = waiter_arg->waiter_id;
     Kitchen *kitchen = waiter_arg->kitchen;
     unsigned int random_seed = waiter_arg->random_seed + waiter_id; //ogni cameriere ha un seme diverso, così non si comportano tutti allo stesso modo
-
     printf("Waiter thread started, waiter_id=%d\n", waiter_arg->waiter_id);
+
+
+     while(1){
+
+        pthread_mutex_lock(&kitchen->state.mutex_counters);
+        int closed = kitchen->state.is_closed;
+        pthread_mutex_unlock(&kitchen->state.mutex_counters);
+
+        if(closed){
+            printf("Il cameriere %d ha finito il turno e va a casa.\n", waiter_id);
+            break;
+        }
+        
+        //logica del camere, estrai ordine, blocco mmutex, cucina, rilascio
+        usleep(100000);
+    }
     pthread_exit(NULL);
 }
 
