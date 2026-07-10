@@ -3,6 +3,9 @@
 
 #include <pthread.h>
 #include <semaphore.h>
+#include <unistd.h>
+#include <pthread.h>
+#include <semaphore.h>
 
 #define MAX_NAME_LEN 64  //massimo reale=19, impostiamo 64 per dare margine futuro
 #define MAX_REQ_PER_DISH 10  //stessa cosa che vale per sopra
@@ -20,7 +23,6 @@
 //costanti solo in fase di testing
 #define PRINT_ALL 1
 
-
 //stato di una risorsa (una unità)
 typedef enum {
     RES_FREE = 0,   
@@ -32,7 +34,8 @@ typedef enum {
 typedef enum {
     CUSTOMER_WAITING = 0,
     CUSTOMER_SERVED,
-    CUSTOMER_LEFT
+    CUSTOMER_LEFT,
+    NOT_PRESENT
 } CustomerStatus;
 
 typedef struct {
@@ -47,7 +50,6 @@ typedef struct {
     int total_quantity;
     ResourceUnit units[MAX_RESOURCES_SIZE];
     pthread_mutex_t mutex_group;
-    pthread_cond_t cond_available; // un cuoco aspetta qui finché non c'è una unit libera/sporca da prendere
 } ResourceGroup;
 
 typedef struct {
@@ -88,18 +90,19 @@ typedef struct {
     pthread_mutex_t mutex_patience; //per gestire caso in cui cliente vuole abbassare pazienza e cameriere prova ad alzare
     int dishes_served;      //quanti gliene sono arrivati
     CustomerStatus status;
-    unsigned int random_seed;  //ogni thread deve avere ilproprio "seme" per il random (NB non usare rand())
+    unsigned int random_seed;  //ogni thread deve avere il proprio "seme" per il random (NB non usare rand())
 } Customer;
 
 
 typedef struct {
     int score;
-    pthread_mutex_t mutex_score;        //evita ceh cuochi e clienti modifichino lo score insieme
-    int customers_in_restaurant;
+    pthread_mutex_t mutex_score;        //evita che cuochi e clienti modifichino lo score insieme
+    int customers_in_restaurant;        //numero di clienti nel ristorante in un dato momento (serve per capire se si può far entrare un nuovo cliente)
     int customers_spawned;
     int customers_total;        //target da raggiungere prima di chiudere
-    int customers_left_unserved;        //andati vai arrabbaiti
-    pthread_mutex_t mutex_counters;     //protegge variabili ingressi e uscite fisiche (2 mutex così persone non rimangono bloccate se si sta agigornando lo score)
+    int customers_left_unserved;        //andati via arrabbiati
+    pthread_mutex_t mutex_counters;     //protegge variabili ingressi e uscite fisiche (2 mutex così persone non rimangono bloccate se si sta aggiornando lo score)
+    sem_t sem_free_spots;  //semaforo che indica quanti posti liberi ci sono nel ristorante (serve al customer thread per capire se può entrare o no)
 } RestaurantState;
 
 typedef struct {
@@ -114,13 +117,12 @@ typedef struct {
     int max_customers;
     RestaurantState state;
     int game_speed;
-} Kitchen;  //tutto ciò che e conidiviso tra i thread, creo una sola istanz a
+} Kitchen;  //tutto ciò che è conidiviso tra i thread, creo una sola istanza
 
 //pthread_create accetta un solo argomento, io devo passarne 2/3-->le impacchetto in una struct e passo il solo puntatore a quella struct
 typedef struct {
     int cook_id;
     Kitchen *kitchen;
-    unsigned int random_seed;
 } CookArgs;
 
 typedef struct {
@@ -132,9 +134,15 @@ typedef struct {
 typedef struct {
     Customer *customer;   //puntatore allo slot già allocato in kitchen->customers
     Kitchen *kitchen;
+    unsigned int random_seed;
 } CustomerArgs;
 
 void converti_env(int *var, char *env_var);
 void init_kitchen(Kitchen *k, Dish *menu, int menu_size, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, int game_speed);
+
+//funzioni dei thread
+void *cook_t(void *arg);
+void *waiter_t(void *arg);
+void *customer_t(void *arg);
 
 #endif

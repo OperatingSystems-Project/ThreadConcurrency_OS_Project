@@ -47,7 +47,7 @@ int parse_menu(const char *filename, Dish *menu_array, int *menu_size) {
         token = strtok(NULL, ","); //secondo token = da dove ero prima a virgola
         if (!token) { fclose(file); return MALFORMED_CSV; }
         dish->price = atoi(token); //converte stringa in intero
-        if (dish->price <= 0 && strcmp(token, "0") != 0) { fclose(file); return MALFORMED_CSV; }
+        if (dish->price <= 0) { fclose(file); return MALFORMED_CSV; }
 
         //estraggo cooking time
         token = strtok(NULL, ",");
@@ -108,7 +108,7 @@ int parse_menu(const char *filename, Dish *menu_array, int *menu_size) {
                 strncpy(temp_reqs[j + 1], key, MAX_NAME_LEN);
             }
 
-             //copio il risultato ordinato nella struct Dish definitiva
+            //copio il risultato ordinato nella struct Dish definitiva
             for (int i = 0; i < req_idx; i++) {
                 strncpy(dish->required_resources[i], temp_reqs[i], MAX_NAME_LEN - 1);
                 dish->required_resources[i][MAX_NAME_LEN - 1] = '\0';
