@@ -229,8 +229,11 @@ elif [[ $# -eq 1 ]]; then
                 ;;
         esac
     fi
-    chmod +x build.sh
-    ./build.sh run
+    if [[ ! -f ristorante ]]; then
+        echo "Error: Executable not found. Build the project first."
+        exit 2
+    fi
+    exec ./ristorante
 else 
     echo "Error: Too many arguments provided"
     exit 1

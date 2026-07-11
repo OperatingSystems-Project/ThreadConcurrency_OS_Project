@@ -94,24 +94,29 @@ typedef struct {
 } Customer;
 
 typedef struct {
-    int score;
-    pthread_mutex_t mutex_score;        //evita che cuochi e clienti modifichino lo score insieme
+    Dish menu[MAX_MENU_SIZE]; //solo lettura, come prima
+    int menu_size;
+} Menu;
+
+typedef struct {
     int customers_in_restaurant;        //numero di clienti nel ristorante in un dato momento (serve per capire se si può far entrare un nuovo cliente)
     int customers_spawned;
     int customers_total;        //target da raggiungere prima di chiudere
     int customers_left_unserved;        //andati via arrabbiati
-    pthread_mutex_t mutex_counters;     //protegge variabili ingressi e uscite fisiche (2 mutex così persone non rimangono bloccate se si sta aggiornando lo score)
     sem_t sem_free_spots;  //semaforo che indica quanti posti liberi ci sono nel ristorante (serve al customer thread per capire se può entrare o no)
     int is_closed; 
 } RestaurantState;
 
 typedef struct {
-    Dish *menu[MAX_MENU_SIZE]; //solo lettura, come prima
-    int menu_size;
-} Menu;
+    pthread_mutex_t mutex_score;        //evita che cuochi e clienti modifichino lo score insieme
+    pthread_mutex_t mutex_counters;     //protegge variabili ingressi e uscite fisiche (2 mutex così persone non rimangono bloccate se si sta aggiornando lo score)
+    int game_speed;
+    int score;
+    Menu *menu;  
+    RestaurantState state;  
+} Restaurant_shared;
 
 typedef struct {
-    Menu *menu;
     ResourceGroup *resources;
     int resources_size;
     pthread_mutex_t sink_mutex;   //il lavandino
@@ -119,8 +124,7 @@ typedef struct {
     int num_cooks;
     Customer *customers;      //array di max_customers elementi (tavoli)
     int max_customers;
-    RestaurantState state;
-    int game_speed;
+    Restaurant_shared shared;
 } Kitchen;  //tutto ciò che è conidiviso tra i thread, creo una sola istanza
 
 //pthread_create accetta un solo argomento, io devo passarne 2/3-->le impacchetto in una struct e passo il solo puntatore a quella struct
@@ -137,12 +141,12 @@ typedef struct {
 
 typedef struct {
     Customer *customer;   //puntatore allo slot già allocato in kitchen->customers
-    Kitchen *kitchen;
     unsigned int random_seed;
-} CustomerArgs;
+    Restaurant_shared *shared;
+  } CustomerArgs;
 
 void converti_env(int *var, char *env_var);
-void init_kitchen(Kitchen *k, Dish *menu, int menu_size, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, int game_speed);
+void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, int game_speed);
 
 //funzioni dei thread
 void *cook_t(void *arg);

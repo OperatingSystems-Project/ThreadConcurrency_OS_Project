@@ -47,8 +47,8 @@ int main() {
     const char *resources_path = (resources_file_env != NULL) ? resources_file_env : "resources.csv";
 
     // vettori per i dati e i contatori
-    Dish menu[MAX_MENU_SIZE];
-    int menu_size = 0;
+    Menu menu;
+    menu.menu_size = 0;
 
     ResourceGroup resources[MAX_RESOURCE_GROUPS];
     int resources_size = 0;
@@ -56,7 +56,7 @@ int main() {
     printf("AVVIO SIMULATORE RISTORANTE\n\n");
 
     printf("Lettura del file %s in corso...\n", menu_path);
-    int menu_status = parse_menu(menu_path, menu, &menu_size);
+    int menu_status = parse_menu(menu_path, menu.menu, &menu.menu_size);
 
     if (menu_status != SUCCESS) {
         if (menu_status == MALFORMED_CSV) {
@@ -66,8 +66,8 @@ int main() {
         }
         return EXIT_FAILURE;
     }
-    printf("Menu caricato con successo. Piatti letti: %d\n\n", menu_size);
-
+    printf("Menu caricato con successo. Piatti letti: %d\n\n", menu.menu_size);
+    
     // traduco risorse cucina
     printf("Lettura del file %s in corso...\n", resources_path);
     int res_status = parse_resources(resources_path, resources, &resources_size);
@@ -86,9 +86,9 @@ int main() {
     printf("RIEPILOGO DATI CARICATI\n");
     if (PRINT_ALL == 1) {
         printf("Menu:\n");
-        for (int i = 0; i < menu_size; i++) {
+        for (int i = 0; i < menu.menu_size; i++) {
             printf("Piatto %d: %s | Prezzo: %d€ | Tempo cottura: %d | Requisiti: %d\n",
-                   i + 1, menu[i].name, menu[i].price, menu[i].cooking_time, menu[i].req_count);
+                   i + 1, menu.menu[i].name, menu.menu[i].price, menu.menu[i].cooking_time, menu.menu[i].req_count);
         }
         printf("\nRisorse cucina:\n");
         for (int i = 0; i < resources_size; i++) {
@@ -96,10 +96,10 @@ int main() {
                    i + 1, resources[i].name, resources[i].clean_time, resources[i].total_quantity);
         }
     } else{
-        if (menu_size > 0) {
+        if (menu.menu_size > 0) {
             int req_count = 0;
             printf("Primo piatto in menu: %s | Prezzo: %d€ | Requisiti: %d\n",
-            menu[0].name, menu[0].price, menu[0].req_count);
+            menu.menu[0].name, menu.menu[0].price, menu.menu[0].req_count);
         }
 
         if (resources_size > 0) {
@@ -112,7 +112,7 @@ int main() {
     printf("\nInizio simulazione...\n\n");
     //inizializzazione cucina
     Kitchen kitchen;
-    init_kitchen(&kitchen, menu, menu_size, resources, resources_size, num_cooks, max_customers, total_customers, game_speed);
+    init_kitchen(&kitchen, &menu, resources, resources_size, num_cooks, max_customers, total_customers, game_speed);
 
     //inizializzazione thread cuochi
     pthread_t cook_threads[num_cooks];  //tanti thread quanti sono i cuochi
@@ -159,12 +159,12 @@ int main() {
         exit(EXIT_FAILURE);
     }
 
-    while(kitchen.state.customers_spawned < kitchen.state.customers_total) { //finché non ho generato tutti i clienti previsti
+    while(kitchen.shared.state.customers_spawned < kitchen.shared.state.customers_total) { //finché non ho generato tutti i clienti previsti
         
-        usleep(rand_r(&random_seed) % kitchen.game_speed); //attesa random prima di generare un nuovo cliente
-        sem_wait(&kitchen.state.sem_free_spots); //aspetto che ci sia un posto libero nel ristorante (semaforo)
+        usleep(rand_r(&random_seed) % kitchen.shared.game_speed); //attesa random prima di generare un nuovo cliente
+        sem_wait(&kitchen.shared.state.sem_free_spots); //aspetto che ci sia un posto libero nel ristorante (semaforo)
         //creazione cliente, un posto viene occupato, operazione thread safe
-        pthread_mutex_lock(&kitchen.state.mutex_counters);
+        pthread_mutex_lock(&kitchen.shared.mutex_counters);
 
         int free_slot = -1;
         for (int i = 0; i < kitchen.max_customers; i++) {
@@ -175,42 +175,43 @@ int main() {
         }
 
         kitchen.customers[free_slot].status = CUSTOMER_WAITING; //il cliente è appena entrato, quindi è in attesa
-        kitchen.customers[free_slot].id = kitchen.state.customers_spawned; //assegno l'ID del cliente in base al numero di clienti generati finora
+        kitchen.customers[free_slot].id = kitchen.shared.state.customers_spawned; //assegno l'ID del cliente in base al numero di clienti generati finora
 
-        customer_args[free_slot].kitchen = &kitchen;
+        customer_args[free_slot].shared = &kitchen.shared; // il cliente vede SOLO la parte condivisa, non l'intera Kitchen
         customer_args[free_slot].customer = &kitchen.customers[free_slot];
         customer_args[free_slot].random_seed = random_seed + kitchen.customers[free_slot].id;
-        pthread_mutex_unlock(&kitchen.state.mutex_counters);
+        pthread_mutex_unlock(&kitchen.shared.mutex_counters);
 
         pthread_create(&customer_threads[free_slot], NULL, customer_t, &customer_args[free_slot]); //creo il thread cliente e passo l'argomento corrispondente
-        //DA VEDERE, al posto di pthread_join
-        pthread_detach(customer_threads[free_slot]);//serve per evitare che il thread rimanga in memoria dopo la terminazione, ma non so se è corretto usarlo qui. In teoria il thread dovrebbe terminare da solo quando il cliente se ne va, ma non voglio che rimanga in memoria. Se non lo uso, devo fare pthread_join per ogni cliente, ma non posso farlo perché non so quanti clienti ci saranno in totale (dipende da quanti ne ho generati finora). Quindi lo uso per evitare memory leak, ma devo fare attenzione a non usare pthread_join per i clienti.
+        pthread_detach(customer_threads[free_slot]);//evita che il thread rimanga in memoria dopo la terminazione (non possiamo fare join, non sappiamo quanti clienti ci saranno finché non sono stati tutti generati)
 
         //aggiornamento contatori, operazione thread safe
-        pthread_mutex_lock(&kitchen.state.mutex_counters);
-        kitchen.state.customers_spawned++;
-        kitchen.state.customers_in_restaurant++;
-        pthread_mutex_unlock(&kitchen.state.mutex_counters);
+        pthread_mutex_lock(&kitchen.shared.mutex_counters);
+        kitchen.shared.state.customers_spawned++;
+        kitchen.shared.state.customers_in_restaurant++;
+        pthread_mutex_unlock(&kitchen.shared.mutex_counters);
     }
+
 
     //main thread aspetta che tutti i clienti escano dal ristorante
-    int active_customers = 1;
+        int active_customers = 1;
     while (active_customers > 0) {
-        usleep(100000/kitchen.game_speed);
+        usleep(100000/kitchen.shared.game_speed);
         //operazione di controllo sempre thread safe
-        pthread_mutex_lock(&kitchen.state.mutex_counters);
-        active_customers = kitchen.state.customers_in_restaurant;
-        pthread_mutex_unlock(&kitchen.state.mutex_counters);
+        pthread_mutex_lock(&kitchen.shared.mutex_counters);
+        active_customers = kitchen.shared.state.customers_in_restaurant;
+        pthread_mutex_unlock(&kitchen.shared.mutex_counters);
     }
     printf("Il ristorante è vuoto. Chiusura in corso...\n");
-
-    pthread_mutex_lock(&kitchen.state.mutex_counters);
-    kitchen.state.is_closed = 1;
-    pthread_mutex_unlock(&kitchen.state.mutex_counters);
-
+ 
+    pthread_mutex_lock(&kitchen.shared.mutex_counters);
+    kitchen.shared.state.is_closed = 1;
+    pthread_mutex_unlock(&kitchen.shared.mutex_counters);
+ 
     for (int i = 0; i < num_cooks; i++) {
         sem_post(&kitchen.cook_queues[i].sem_full);
     }
+
     
     //attesa terminazione thread cuochi
     for (int i = 0; i < num_cooks; i++) {
@@ -227,7 +228,6 @@ int main() {
             exit(EXIT_FAILURE);
         }
     }
-
 
 
     //liberazione memoria allocata dinamicamente
