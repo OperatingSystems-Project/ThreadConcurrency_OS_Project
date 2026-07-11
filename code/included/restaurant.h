@@ -59,7 +59,7 @@ typedef struct {
     char required_resources[MAX_REQ_PER_DISH][MAX_NAME_LEN];
     int req_count; // Quante risorse diverse servono
     int ID_client; 
-} Dish;     //struttura piato passivo, solo lettura iniziale
+} Dish;     //struttura piatto passivo, solo lettura iniziale
 
 typedef struct {
     int dish_index;    // indice in menu[]
@@ -93,7 +93,6 @@ typedef struct {
     unsigned int random_seed;  //ogni thread deve avere il proprio "seme" per il random (NB non usare rand())
 } Customer;
 
-
 typedef struct {
     int score;
     pthread_mutex_t mutex_score;        //evita che cuochi e clienti modifichino lo score insieme
@@ -107,8 +106,12 @@ typedef struct {
 } RestaurantState;
 
 typedef struct {
-    Dish *menu; //solo lettura, come prima
+    Dish *menu[MAX_MENU_SIZE]; //solo lettura, come prima
     int menu_size;
+} Menu;
+
+typedef struct {
+    Menu *menu;
     ResourceGroup *resources;
     int resources_size;
     pthread_mutex_t sink_mutex;   //il lavandino
