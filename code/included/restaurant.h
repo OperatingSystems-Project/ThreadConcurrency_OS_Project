@@ -11,8 +11,9 @@
 #define MAX_REQ_PER_DISH 10  //stessa cosa che vale per sopra
 #define MAX_RESOURCE_GROUPS 20 //ipotetico massimo di tipologie di risorse (righe di resources.csv) 
 #define MAX_MENU_SIZE 50
-#define MAX_ORDER_SIZE 10   //massimo numero di piatti in un ordine di un cliente
+#define ORDER_SIZE 3  //massimo numero di piatti in un ordine di un cliente
 #define MAX_COOK_QUEUE 50   //massimo numero di comande PER OGNI CUOCO
+#define MAX_CUSTOMER 10      //massimo numero di clienti contemporanei nel ristorante (tavoli)
 
 // MAX_RESOURCES_SIZE non è più "numero di righe di resources.csv" ma "numero massimo
 // di UNITA' FISICHE totali" (es. resources.csv con burner,4 genera 4 struct Resource
@@ -33,7 +34,7 @@ typedef enum {
 
 typedef enum {
     CUSTOMER_WAITING = 0,
-    CUSTOMER_SERVED,
+    ORDER_TAKEN,
     CUSTOMER_LEFT,
     NOT_PRESENT
 } CustomerStatus;
@@ -62,9 +63,8 @@ typedef struct {
 } Dish;     //struttura piatto passivo, solo lettura iniziale
 
 typedef struct {
-    int dish_index;    // indice in menu[]
-    int customer_id;
-    int waiter_id;     
+    Dish dish_ordered;         // indice in menu[]
+    int customer_id;     
     int ready;         //1 quando piatto pronto
 } AssignedDish; //comanda, assegnato dinamicamente (qunado cliente ordina) 
 
@@ -83,14 +83,12 @@ typedef struct {
 
 typedef struct {
     int id;
-    int order[MAX_ORDER_SIZE];   //indici in menu[]
-    int order_size;
+    Dish order[ORDER_SIZE]; //array di piatti ordinati, puntatori a quelli in menu
     int total_price;
     int patience_level;          //modificato dal customer thread e/o dal waiter thread (intrattenimento)
     pthread_mutex_t mutex_patience; //per gestire caso in cui cliente vuole abbassare pazienza e cameriere prova ad alzare
     int dishes_served;      //quanti gliene sono arrivati
     CustomerStatus status;
-    unsigned int random_seed;  //ogni thread deve avere il proprio "seme" per il random (NB non usare rand())
 } Customer;
 
 typedef struct {
@@ -105,6 +103,7 @@ typedef struct {
     int customers_left_unserved;        //andati via arrabbiati
     sem_t sem_free_spots;  //semaforo che indica quanti posti liberi ci sono nel ristorante (serve al customer thread per capire se può entrare o no)
     int is_closed; 
+    int dishes_ordered; //numero di piatti ordinati in un dato momento
 } RestaurantState;
 
 typedef struct {
@@ -113,7 +112,8 @@ typedef struct {
     int game_speed;
     int score;
     Menu *menu;  
-    RestaurantState state;  
+    RestaurantState state; 
+    sem_t sem_orders; //indica se c'è un cliente che attende di dare l'ordine, serve al cameriere -> da modificare poi per gestire l'intrattenimento
 } Restaurant_shared;
 
 typedef struct {
@@ -137,6 +137,8 @@ typedef struct {
     int waiter_id;
     Kitchen *kitchen;
     unsigned int random_seed;
+    AssignedDish assigned_dish[ORDER_SIZE * MAX_CUSTOMER]; //struttura che contiene il piatto da servire, l'id del cliente e l'id del cameriere
+    int orders_in_queue; //numero di ordini in coda per quel cameriere
 } WaiterArgs;
 
 typedef struct {
@@ -147,6 +149,7 @@ typedef struct {
 
 void converti_env(int *var, char *env_var);
 void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, int game_speed);
+int ordinazioni(Kitchen *kitchen, WaiterArgs *waiter_arg);
 
 //funzioni dei thread
 void *cook_t(void *arg);

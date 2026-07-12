@@ -16,7 +16,8 @@ int main() {
     char *random_seed_env = getenv("RANDOM_SEED");
 
     //inizializzazione variabili di configurazione, conversione da stringa a intero tramite atoi
-    int num_cooks, num_waiters, max_customers, total_customers, game_speed, random_seed;
+    int num_cooks, num_waiters, max_customers, total_customers, game_speed;
+    unsigned int random_seed;
     //NB: doppio controllo oltre a getenv
     converti_env(&num_cooks, cooks_env);
     converti_env(&num_waiters, waiters_env);
@@ -143,6 +144,7 @@ int main() {
     for (int i = 0; i < num_waiters; i++) {
         waiter_args[i].kitchen = &kitchen;
         waiter_args[i].random_seed = random_seed + num_cooks + i;
+        waiter_args[i].orders_in_queue = 0; //inizializzo il numero di ordini in coda per quel cameriere a 0
         waiter_args[i].waiter_id = i;   //inizializzo l'ID del cameriere per ogni thread (al momento solo nell'argomento, poi nei thread)
 
         if (pthread_create(&waiter_threads[i], NULL, waiter_t, &waiter_args[i]) != 0){
@@ -161,7 +163,7 @@ int main() {
 
     while(kitchen.shared.state.customers_spawned < kitchen.shared.state.customers_total) { //finché non ho generato tutti i clienti previsti
         
-        usleep(rand_r(&random_seed) % kitchen.shared.game_speed); //attesa random prima di generare un nuovo cliente
+        usleep(rand_r(&random_seed) % (kitchen.shared.game_speed*(1000))); //attesa random prima di generare un nuovo cliente
         sem_wait(&kitchen.shared.state.sem_free_spots); //aspetto che ci sia un posto libero nel ristorante (semaforo)
         //creazione cliente, un posto viene occupato, operazione thread safe
         pthread_mutex_lock(&kitchen.shared.mutex_counters);
@@ -212,6 +214,9 @@ int main() {
         sem_post(&kitchen.cook_queues[i].sem_full);
     }
 
+    for (int i = 0; i < num_waiters; i++) {
+        sem_post(&kitchen.shared.sem_orders);
+    }
     
     //attesa terminazione thread cuochi
     for (int i = 0; i < num_cooks; i++) {
