@@ -176,7 +176,7 @@ int main() {
             }
         }
 
-        kitchen.customers[free_slot].status = CUSTOMER_WAITING; //il cliente è appena entrato, quindi è in attesa
+        kitchen.customers[free_slot].status = CUSTOMER_SEATED; //il cliente è appena entrato, quindi è in attesa
         kitchen.customers[free_slot].id = kitchen.shared.state.customers_spawned; //assegno l'ID del cliente in base al numero di clienti generati finora
 
         customer_args[free_slot].shared = &kitchen.shared; // il cliente vede SOLO la parte condivisa, non l'intera Kitchen

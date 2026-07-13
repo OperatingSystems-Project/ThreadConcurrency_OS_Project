@@ -74,24 +74,61 @@ void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resource
     }
 }
 
-void *cook_t(void *arg){
+void *cook_t(void *arg){            //qui usiamo solo algo di chi e libero, nelle istruzoini dice di controllare cooking time cc anche||posso anche scelgiere di far preparare i piatti a cuochi diversi per lo stesso clinete
     CookArgs *cook_arg = (CookArgs *)arg;
     int cook_id = cook_arg->cook_id;
     Kitchen *kitchen = cook_arg->kitchen;
+    CookQueue *coda= &kitchen->cook_queues[cook_id]; //coda per cuoco secifico
  
     printf("Cook thread started, cook_id=%d\n", cook_id);
  
     while(1){
-        sem_wait(&kitchen->cook_queues[cook_id].sem_full);
+        sem_wait(&coda->sem_full);
+
         pthread_mutex_lock(&kitchen->shared.mutex_counters);
         int closed = kitchen->shared.state.is_closed;
         pthread_mutex_unlock(&kitchen->shared.mutex_counters);
- 
-        if(closed){
+
+        pthread_mutex_lock(&coda->mutex_queue);
+        int elementi = coda->count; //controllo quanti elementi ho nella coda
+
+        if(closed && elementi == 0){
+            pthread_mutex_unlock(&coda->mutex_queue);
             printf("Il cuoco %d ha finito il turno e va a casa.\n", cook_id);
             break;
         }
         
+        AssignedDish comanda= coda->items[coda->head];
+        coda->head = (coda->head +1) % MAX_COOK_QUEUE;
+        coda->count--;
+        pthread_mutex_unlock(&coda->mutex_queue);
+
+        sem_post(&coda->sem_empty); //avviso che si è liberato uno spazio
+
+        //GESTIONE CESTIONE COMANDE
+        if(closed){
+            continue;   //butto via le comande se ristorante chiuso
+        }
+
+        //butto vai se arrabbaiti
+        pthread_mutex_lock(&kitchen->shared.mutex_counters);
+        int customer_gone=0;
+        if(kitchen->customers[comanda.table_slot].status == CUSTOMER_LEFT || kitchen->customers[comanda.table_slot].id != comanda.customer_id ){
+            customer_gone=1;
+        }
+        pthread_mutex_unlock(&kitchen->shared.mutex_counters);
+
+        if(customer_gone){
+            printf("cuoco %d butta comanda '%s' del cliente %d che se n'è andato via arrabbiato\n",cook_id, comanda.dish_ordered.name, comanda.customer_id);
+            continue;
+        }
+
+        //preparazione
+        printf("cuoco %d prepara %s per cliente %d...\n", cook_id, comanda.dish_ordered.name, comanda.customer_id);
+        usleep((comanda.dish_ordered.cooking_time*1000000)/kitchen->shared.game_speed);
+        comanda.ready=1;
+        printf("cuoco %d ha finito %s per cliente %d...\n", cook_id, comanda.dish_ordered.name, comanda.customer_id);
+
         //qui aggiungeremo la logica del cuoco, estrai ordine, blocco mutex, cucina, rilascio
     }
     pthread_exit(NULL);
@@ -107,37 +144,46 @@ void *waiter_t(void *arg){
     printf("Waiter thread started, waiter_id=%d\n", waiter_arg->waiter_id);
  
     while(1){
-        //ATTESA PASSIVA: Nessun busy-waiting. Il thread dorme finché sem_pending_orders > 0
-        sem_wait(&kitchen->shared.sem_orders);//attesa da modificare quando dovrà intrattenere i clienti (tempo di attesa e poi intrattiene o controlla)
-
         //SVEGLIA: Controllo se il ristorante sta chiudendo
         pthread_mutex_lock(&kitchen->shared.mutex_counters);
-        if(kitchen->shared.state.is_closed){
-            pthread_mutex_unlock(&kitchen->shared.mutex_counters);
+        int closed = kitchen->shared.state.is_closed;
+        pthread_mutex_unlock(&kitchen->shared.mutex_counters);
+
+        if(closed){
             printf("Il cameriere %d ha finito il turno e va a casa.\n", waiter_id);
             break;
         }
-            
-        //CERCA IL CLIENTE: Trova il primo che sta aspettando
-        int target_customer_idx = -1;
-        
-        for (int i = 0; i < kitchen->max_customers; i++) {
-            if (kitchen->customers[i].status == CUSTOMER_WAITING) {
-                kitchen->customers[i].status = ORDER_TAKEN; //Nessun altro cameriere prenderà lo stesso ordine (atomico)
-                target_customer_idx = i;
-                break;
-            }
-        }
-        pthread_mutex_unlock(&kitchen->shared.mutex_counters);
 
-        //ELABORA L'ORDINE (Fuori dal mutex globale per non bloccare gli ingressi)
-        if (target_customer_idx != -1) {
-            Customer *cliente = &kitchen->customers[target_customer_idx];
-            printf("--> Cameriere %d ha preso l'ordine del cliente %d\n", waiter_id, cliente->id);
-        
-        //logica del cameriere, estrai ordine, blocco mutex, cucina, rilascio
-    
-        usleep(100000/kitchen->shared.game_speed);
+        if(sem_trywait(&kitchen->shared.sem_orders)==0){
+            //c'è un ordine allora lo elaboro
+            ordinazioni(kitchen, waiter_arg);
+            usleep(100000/kitchen->shared.game_speed);
+        } else {
+            //non ci sono ordini, intrattengo
+            int prob= rand_r(&random_seed) % 100;
+            if(prob>20){
+                int min_patience=100;
+                int index=0;
+                for(int i=0; i<kitchen->max_customers; i++){    
+                    if(kitchen->customers[i].status == ORDER_TAKEN && kitchen->customers[i].patience_level<min_patience){
+                        min_patience=kitchen->customers[i].patience_level;
+                        index=i;
+                    }
+                }
+                    int entertainment=(rand_r(&random_seed)%21)-5;
+                    pthread_mutex_lock(&kitchen->customers[index].mutex_patience);
+                    kitchen->customers[index].patience_level+=entertainment;
+                    if(kitchen->customers[index].patience_level<0){
+                        kitchen->customers[index].patience_level=0; //lo butto fuori
+                    }
+                    pthread_mutex_unlock(&kitchen->customers[index].mutex_patience);
+                    if(entertainment>0){
+                        printf("Cameriere %d intrattiene cliente %d, livello di pazienza sale di %d\n", waiter_id, kitchen->customers[index].id, entertainment);
+                    } else{
+                        printf("Cameriere %d infastidisce cliente %d, livello di pazienza scende di %d\n", waiter_id, kitchen->customers[index].id, entertainment);                        
+                    }
+                usleep(1000000/kitchen->shared.game_speed);
+            }
         }
     }
     pthread_exit(NULL);
@@ -221,10 +267,25 @@ int ordinazioni(Kitchen *kitchen, WaiterArgs *waiter_arg) {
     Customer *cliente = &kitchen->customers[idx];
     printf("Cameriere %d ha preso l'ordine del cliente %d\n", waiter_arg->waiter_id, cliente->id);
 
-    for (int d = 0; d < ORDER_SIZE; d++) {
-        int cuoco = 0; // placeholder: qui l'algoritmo vero (tempo cottura, pazienza, prezzo, carico)
+    //SCLEGO CUOCO
+    int cuoco=0;
+    int minimo=MAX_COOK_QUEUE +1;
+
+    for(int i=0; i<kitchen->num_cooks; i++){
+                pthread_mutex_lock(&kitchen->cook_queues[i].mutex_queue);
+                int tmp=kitchen->cook_queues[i].count;
+                pthread_mutex_unlock(&kitchen->cook_queues[i].mutex_queue);
+
+                if(tmp<minimo){
+                    minimo=tmp;
+                    cuoco=i;
+                }
+    }
+
+    //ASSEGNO
+    for (int d = 0; d < ORDER_SIZE; d++) {    
         CookQueue *coda = &kitchen->cook_queues[cuoco];
-        AssignedDish piatto = { .dish_ordered = cliente->order[d], .customer_id = cliente->id, .ready = 0 };
+        AssignedDish piatto = { .dish_ordered = cliente->order[d], .customer_id = cliente->id, .table_slot=idx, .ready = 0 };
 
         sem_wait(&coda->sem_empty);
         pthread_mutex_lock(&coda->mutex_queue);

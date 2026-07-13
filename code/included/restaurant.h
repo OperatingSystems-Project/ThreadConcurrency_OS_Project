@@ -34,6 +34,7 @@ typedef enum {
 
 typedef enum {
     CUSTOMER_WAITING = 0,
+    CUSTOMER_SEATED,
     ORDER_TAKEN,
     CUSTOMER_LEFT,
     NOT_PRESENT
@@ -66,6 +67,7 @@ typedef struct {
     Dish dish_ordered;         // indice in menu[]
     int customer_id;     
     int ready;         //1 quando piatto pronto
+    int table_slot; //indice da 0 a 9
 } AssignedDish; //comanda, assegnato dinamicamente (qunado cliente ordina) 
 
 typedef struct {
@@ -125,7 +127,7 @@ typedef struct {
     Customer *customers;      //array di max_customers elementi (tavoli)
     int max_customers;
     Restaurant_shared shared;
-} Kitchen;  //tutto ciò che è conidiviso tra i thread, creo una sola istanza
+} Kitchen;  
 
 //pthread_create accetta un solo argomento, io devo passarne 2/3-->le impacchetto in una struct e passo il solo puntatore a quella struct
 typedef struct {
