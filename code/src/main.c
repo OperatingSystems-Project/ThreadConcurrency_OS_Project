@@ -163,7 +163,7 @@ int main() {
 
     while(kitchen.shared.state.customers_spawned < kitchen.shared.state.customers_total) { //finché non ho generato tutti i clienti previsti
         
-        usleep(rand_r(&random_seed) % (kitchen.shared.game_speed*(1000))); //attesa random prima di generare un nuovo cliente
+        usleep((rand_r(&random_seed) % 1000000) / kitchen.shared.game_speed); //attesa random prima di generare un nuovo cliente
         sem_wait(&kitchen.shared.state.sem_free_spots); //aspetto che ci sia un posto libero nel ristorante (semaforo)
         //creazione cliente, un posto viene occupato, operazione thread safe
         pthread_mutex_lock(&kitchen.shared.mutex_counters);
@@ -198,7 +198,7 @@ int main() {
     //main thread aspetta che tutti i clienti escano dal ristorante
         int active_customers = 1;
     while (active_customers > 0) {
-        usleep(100000/kitchen.shared.game_speed);
+        usleep(1000000/kitchen.shared.game_speed);
         //operazione di controllo sempre thread safe
         pthread_mutex_lock(&kitchen.shared.mutex_counters);
         active_customers = kitchen.shared.state.customers_in_restaurant;

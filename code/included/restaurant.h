@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include <pthread.h>
 #include <semaphore.h>
+#include <string.h>
 
 #define MAX_NAME_LEN 64  //massimo reale=19, impostiamo 64 per dare margine futuro
 #define MAX_REQ_PER_DISH 10  //stessa cosa che vale per sopra
@@ -66,7 +67,7 @@ typedef struct {
 typedef struct {
     Dish dish_ordered;         // indice in menu[]
     int customer_id;     
-    int ready;         //1 quando piatto pronto
+    int ready;         // 0 = in lavorazione, 1 = pronto, -1 = fallito (risorse non trovate)
     int table_slot; //indice da 0 a 9
 } AssignedDish; //comanda, assegnato dinamicamente (qunado cliente ordina) 
 
@@ -77,7 +78,7 @@ typedef struct {
     int count;
     pthread_mutex_t mutex_queue;    //controlla che non ci sia cameriere e cuoco che da/prende comanda nello stesso momento
     sem_t sem_empty;              //mi dice se ci sono spazi liberi (serve al cameriere) 
-    sem_t sem_full;               //serve al cuoco per sapere se c'è qualcosa da cucinare, qunado camereie insersice una comanda chama sem_post(&sem_full) e svelgia un cucoco
+    sem_t sem_full;               //serve al cuoco per sapere se c'è qualcosa da cucinare, qunado cameriere insersice una comanda chiama sem_post(&sem_full) e svelgia un cucoco
 } CookQueue;
 //NB al moemnto utilizziamo due semafori
 //variabile 1: monitor con condition varibaile-->pthread_cond_t cond_not_empty;
@@ -85,7 +86,7 @@ typedef struct {
 
 typedef struct {
     int id;
-    Dish order[ORDER_SIZE]; //array di piatti ordinati, puntatori a quelli in menu
+    Dish order[ORDER_SIZE]; //array di piatti ordinati
     int total_price;
     int patience_level;          //modificato dal customer thread e/o dal waiter thread (intrattenimento)
     pthread_mutex_t mutex_patience; //per gestire caso in cui cliente vuole abbassare pazienza e cameriere prova ad alzare
@@ -111,6 +112,7 @@ typedef struct {
 typedef struct {
     pthread_mutex_t mutex_score;        //evita che cuochi e clienti modifichino lo score insieme
     pthread_mutex_t mutex_counters;     //protegge variabili ingressi e uscite fisiche (2 mutex così persone non rimangono bloccate se si sta aggiornando lo score)
+    pthread_mutex_t mutex_dish;
     int game_speed;
     int score;
     Menu *menu;  
@@ -120,7 +122,7 @@ typedef struct {
 
 typedef struct {
     ResourceGroup *resources;
-    int resources_size;
+    int resources_size; //numero di righe di resources.csv, cioè numero di tipologie di risorse
     pthread_mutex_t sink_mutex;   //il lavandino
     CookQueue *cook_queues;   //array di num_cooks elementi, uno per cuoco
     int num_cooks;
@@ -133,6 +135,8 @@ typedef struct {
 typedef struct {
     int cook_id;
     Kitchen *kitchen;
+    ResourceUnit *assigned_resources[MAX_REQ_PER_DISH]; //puntatori alle risorse assegnate al cuoco per cucinare il piatto corrente
+    int assigned_resources_count; //numero di risorse assegnate al cuoco per cucinare il piatto corrente
 } CookArgs;
 
 typedef struct {
@@ -151,6 +155,7 @@ typedef struct {
 
 void converti_env(int *var, char *env_var);
 void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, int game_speed);
+void assegna_piatto(Kitchen *kitchen, AssignedDish piatto);
 int ordinazioni(Kitchen *kitchen, WaiterArgs *waiter_arg);
 
 //funzioni dei thread
