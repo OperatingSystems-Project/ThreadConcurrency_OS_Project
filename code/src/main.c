@@ -1,10 +1,46 @@
+#define _GNU_SOURCE //NB: DA RIMUOVERE PRIMA DI CONSEGNARE!!!
+
 #include <stdio.h>
 #include <stdlib.h>
 #include "../included/restaurant.h"
 #include "../included/error_codes.h"
 #include "../included/parser.h"
 
+//definizione ed inizializzazione delle variabili globali
+int score = 0;
+pthread_mutex_t mutex_score;
+
+Kitchen *global_kitchen = NULL;
+
+void handler(int signum){
+    if(signum == SIGUSR1 && global_kitchen != NULL){
+        printf("=====   CURRENT SCORE: %d   =====\n", score);
+        printf("=====   NUMBER OF CURRENT CUSTOMER: %d | NUMBER OF CUSTOMER UNSERVED: %d   =====\n", global_kitchen->shared.state.customers_in_restaurant, global_kitchen->shared.state.customers_left_unserved);
+        printf("=====   CUSTOMER SPAWNED: %d ===== | TOTAL CUSTOMER: %d    =====\n", global_kitchen->shared.state.customers_spawned, global_kitchen->shared.state.customers_total);
+        for(int i=0; i<global_kitchen->num_cooks; i++){
+            printf("=====   LENGTH OF COOK N.%d'S QUEUE: %d   =====\n", (i+1), global_kitchen->cook_queues[i].count);
+        }
+        for(int i=0; i<global_kitchen->resources_size; i++){
+            int available = 0;
+            for(int j=0; j<global_kitchen->resources[i].total_quantity; j++){
+                if(global_kitchen->resources[i].units[j].status==RES_FREE){
+                    available++;
+                }
+            }
+            printf("=====   CURRENT %s AVAILABLE: %d    =====\n", global_kitchen->resources[i].name, available);
+        }
+    }
+}
+
 int main() {
+    struct sigaction act;
+    act.sa_handler = handler;
+    sigemptyset(&act.sa_mask);
+    act.sa_flags = 0;
+    sigaction(SIGUSR1, &act, NULL);
+
+    pthread_mutex_init(&mutex_score, NULL);
+
     //configurazione variabili d'ambiente
     char *cooks_env = getenv("NUM_COOKS");
     char *waiters_env = getenv("NUM_WAITERS");
@@ -111,9 +147,11 @@ int main() {
 
 
     printf("\nInizio simulazione...\n\n");
+    usleep(5000000);
     //inizializzazione cucina
     Kitchen kitchen;
-    init_kitchen(&kitchen, &menu, resources, resources_size, num_cooks, max_customers, total_customers, game_speed);
+    global_kitchen = &kitchen;
+    init_kitchen(&kitchen, &menu, resources, resources_size, num_cooks, max_customers, total_customers, game_speed, num_waiters);
 
     //inizializzazione thread cuochi
     pthread_t cook_threads[num_cooks];  //tanti thread quanti sono i cuochi
@@ -144,7 +182,6 @@ int main() {
     for (int i = 0; i < num_waiters; i++) {
         waiter_args[i].kitchen = &kitchen;
         waiter_args[i].random_seed = random_seed + num_cooks + i;
-        waiter_args[i].orders_in_queue = 0; //inizializzo il numero di ordini in coda per quel cameriere a 0
         waiter_args[i].waiter_id = i;   //inizializzo l'ID del cameriere per ogni thread (al momento solo nell'argomento, poi nei thread)
 
         if (pthread_create(&waiter_threads[i], NULL, waiter_t, &waiter_args[i]) != 0){
@@ -196,7 +233,7 @@ int main() {
 
 
     //main thread aspetta che tutti i clienti escano dal ristorante
-        int active_customers = 1;
+    int active_customers = 1;
     while (active_customers > 0) {
         usleep(1000000/kitchen.shared.game_speed);
         //operazione di controllo sempre thread safe
@@ -205,6 +242,7 @@ int main() {
         pthread_mutex_unlock(&kitchen.shared.mutex_counters);
     }
     printf("Il ristorante è vuoto. Chiusura in corso...\n");
+    printf("Punteggio finale ottenuto: %d\n", score);
  
     pthread_mutex_lock(&kitchen.shared.mutex_counters);
     kitchen.shared.state.is_closed = 1;
