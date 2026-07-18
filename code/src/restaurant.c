@@ -166,6 +166,7 @@ void *cook_t(void *arg){
                                 comanda.cleaning_time_required += kitchen->resources[j].clean_time;
                                 if(kitchen->resources[j].units[k].consecutive_dirty_uses>=1){
                                     previous_cleaning_time += kitchen->resources[j].clean_time;
+                                    comanda.dirty_penalty += pow(2, kitchen->resources[j].units[k].consecutive_dirty_uses)*log2(1 + kitchen->resources[j].clean_time);
                                 }
                                 risorsa_trovata=1;
                                 pthread_mutex_unlock(&kitchen->resources[j].units[k].mutex_res);
@@ -232,6 +233,7 @@ void *cook_t(void *arg){
                     
                     dirtiness_level = 0;//flag di controllo di nuovo a 0
                     previous_cleaning_time = 0;//tempo di pulizia parziale a 0
+                    comanda.dirty_penalty=0;
                 }
                 //preparazione effettiva
                 usleep((comanda.dish_ordered.cooking_time * 1000000) / kitchen->shared.game_speed);
@@ -239,7 +241,6 @@ void *cook_t(void *arg){
 
                 for(int j=0; j<assigned_resources_count; j++){
                     pthread_mutex_lock(&assigned_resources[j]->mutex_res);
-                    comanda.dirty_penalty += assigned_resources[j]->consecutive_dirty_uses;
                     assigned_resources[j]->consecutive_dirty_uses++;
                     assigned_resources[j]->status = RES_FREE;
                     pthread_mutex_unlock(&assigned_resources[j]->mutex_res);
@@ -479,7 +480,7 @@ void *customer_t(void *arg){
     if(customer->time_to_serve >= customer->patience_level){
         pthread_mutex_lock(&mutex_score);
         //PENALITA' SE CLIENTE NON SERVITO
-        score -= customer->total_price*(log2(1 + ((double)customer->time_to_serve / (1 + customer->number_of_dishes_served))));
+        score -= customer->total_price*(log2(1 + ((double)customer->patience_level / (1 + customer->number_of_dishes_served))));
         pthread_mutex_unlock(&mutex_score);
         pthread_mutex_lock(&shared->mutex_counters);
         shared->state.customers_left_unserved++;
@@ -579,7 +580,7 @@ void servi_piatto(Kitchen *kitchen, int table_slot, AssignedDish comanda) {
             cliente->number_of_dishes_served++;
             pthread_mutex_lock(&mutex_score);
             //arrotonda il valore all'intero successivo (sempre per eccesso)
-            score -= (int)ceil(pow(2, comanda.dirty_penalty) * log2(1 + comanda.cleaning_time_required));
+            score -= (int)ceil(comanda.dirty_penalty);
             pthread_mutex_unlock(&mutex_score);
             break;
         }
