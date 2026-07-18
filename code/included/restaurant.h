@@ -9,6 +9,7 @@
 #include <string.h>
 #include <math.h>
 #include <signal.h>
+#include <time.h>
 
 #define MAX_NAME_LEN 64  //massimo reale=19, impostiamo 64 per dare margine futuro
 #define MAX_REQ_PER_DISH 10  //stessa cosa che vale per sopra
@@ -69,19 +70,22 @@ typedef struct {
     int price;
     int cooking_time;
     char required_resources[MAX_REQ_PER_DISH][MAX_NAME_LEN];
-    int req_count; // Quante risorse diverse servono
+    int req_count; //quante risorse diverse servono
     int ID_client;
     DishesOrderedStatus dish_status; 
-} Dish;     //struttura piatto passivo, solo lettura iniziale
+} Dish;
 
 typedef struct {
-    Dish dish_ordered;         // indice in menu[]
+    Dish dish_ordered;  // indice in menu[]
     int customer_id;     
-    int ready;         // 0 = in lavorazione, 1 = pronto, -1 = fallito (risorse non trovate)
+    int ready;  // 0 = in lavorazione, 1 = pronto, -1 = fallito (risorse non trovate)
     int table_slot; //indice da 0 a 9
     int waiter_id;  //permette la comunicazione tra cuochi e camerieri
     int dirty_penalty; //se il piatto è stato cucinato (e consegnato) con risorse sporche
     int cleaning_time_required; //somma dei tempi di pulizia delle risorse necessarie alla preparazione del piatto
+    double epsilon;
+    double slack;
+    double priority;
 } AssignedDish; //comanda, assegnato dinamicamente (qunado cliente ordina) 
 
 //struct per la segnalazione da parte dei cuochi per piatti pronti
@@ -111,9 +115,9 @@ typedef struct {
     int total_price;
     int time_to_serve;
     int total_cooking_time;
-    int patience_level;          //modificato dal customer thread e/o dal waiter thread (intrattenimento)
+    int patience_level; //modificato dal customer thread e/o dal waiter thread (intrattenimento)
     pthread_mutex_t mutex_patience; //per gestire caso in cui cliente vuole abbassare pazienza e cameriere prova ad alzare
-    int number_of_dishes_served;      //quanti gliene sono arrivati
+    int number_of_dishes_served;    //quanti gliene sono arrivati
     CustomerStatus status;
 } Customer;
 
@@ -180,6 +184,8 @@ void assegna_piatto(Kitchen *kitchen, AssignedDish piatto);
 int ordinazioni(Kitchen *kitchen, WaiterArgs *waiter_arg);
 void servi_piatto(Kitchen *kitchen, int table_slot, AssignedDish comanda);
 void handler(int signum);
+void priority_update(Kitchen *kitchen, CookQueue *coda);
+void periodic_print_status(Kitchen *k);
 
 //funzioni dei thread
 void *cook_t(void *arg);

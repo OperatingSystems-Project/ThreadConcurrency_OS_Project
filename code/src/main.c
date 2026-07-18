@@ -12,32 +12,82 @@ pthread_mutex_t mutex_score;
 
 Kitchen *global_kitchen = NULL;
 
-void handler(int signum){
-    if(signum == SIGUSR1 && global_kitchen != NULL){
-        printf("=====   CURRENT SCORE: %d   =====\n", score);
-        printf("=====   NUMBER OF CURRENT CUSTOMER: %d | NUMBER OF CUSTOMER UNSERVED: %d   =====\n", global_kitchen->shared.state.customers_in_restaurant, global_kitchen->shared.state.customers_left_unserved);
-        printf("=====   CUSTOMER SPAWNED: %d ===== | TOTAL CUSTOMER: %d    =====\n", global_kitchen->shared.state.customers_spawned, global_kitchen->shared.state.customers_total);
-        for(int i=0; i<global_kitchen->num_cooks; i++){
-            printf("=====   LENGTH OF COOK N.%d'S QUEUE: %d   =====\n", (i+1), global_kitchen->cook_queues[i].count);
+void *signal_handler_thread(void *arg) {
+    sigset_t *set = (sigset_t *)arg;
+    int sig;
+
+    //attesa del segnale SIGUSR1
+    while (1) {
+        //sigwait sospende l'esecuzione di questo thread finché non arriva uno dei segnali specificati nel set
+        int err = sigwait(set, &sig);
+        if (err != 0) {
+            fprintf(stderr, "Errore in sigwait: %d\n", err);
+            continue;
         }
-        for(int i=0; i<global_kitchen->resources_size; i++){
-            int available = 0;
-            for(int j=0; j<global_kitchen->resources[i].total_quantity; j++){
-                if(global_kitchen->resources[i].units[j].status==RES_FREE){
-                    available++;
-                }
+
+        if (sig == SIGUSR1 && global_kitchen != NULL) {
+            //uso dei mutex per acquisire e leggere le variabili
+            pthread_mutex_lock(&mutex_score);
+            int current_score = score;
+            pthread_mutex_unlock(&mutex_score);
+
+            pthread_mutex_lock(&global_kitchen->shared.mutex_counters);
+            int in_restaurant = global_kitchen->shared.state.customers_in_restaurant;   //customer attualmente nel ristorante (default < 10)
+            int unserved = global_kitchen->shared.state.customers_left_unserved;    //customer andati via senza essere serviti (completamente)
+            int spawned = global_kitchen->shared.state.customers_spawned;   //customer "spawnati" finora
+            int total = global_kitchen->shared.state.customers_total;   //customer totali (default 30)
+            pthread_mutex_unlock(&global_kitchen->shared.mutex_counters);
+
+            printf("=====   RESTAURANT STATUS   =====\n");
+            printf("=====   CURRENT SCORE: %d   =====\n", current_score);
+            printf("=====   NUMBER OF CURRENT CUSTOMER: %d | NUMBER OF CUSTOMER UNSERVED: %d   =====\n", in_restaurant, unserved);
+            printf("=====   CUSTOMER SPAWNED: %d | TOTAL CUSTOMER: %d    =====\n", spawned, total);
+            //code dei cuochi
+            for(int i = 0; i < global_kitchen->num_cooks; i++) {
+                pthread_mutex_lock(&global_kitchen->cook_queues[i].mutex_queue);
+                int q_count = global_kitchen->cook_queues[i].count;
+                pthread_mutex_unlock(&global_kitchen->cook_queues[i].mutex_queue);
+                printf("=====   LENGTH OF COOK N.%d'S QUEUE: %d   =====\n", (i+1), q_count);
             }
-            printf("=====   CURRENT %s AVAILABLE: %d    =====\n", global_kitchen->resources[i].name, available);
+            //conteggio risorse disponibili
+            for(int i = 0; i < global_kitchen->resources_size; i++) {
+                int available = 0;
+                for(int j = 0; j < global_kitchen->resources[i].total_quantity; j++) {
+                    pthread_mutex_lock(&global_kitchen->resources[i].units[j].mutex_res);
+                    if(global_kitchen->resources[i].units[j].status == RES_FREE){
+                        available++;
+                    }
+                    pthread_mutex_unlock(&global_kitchen->resources[i].units[j].mutex_res);
+                }
+                printf("=====   CURRENT %s AVAILABLE: %d    =====\n", global_kitchen->resources[i].name, available);
+            }
         }
     }
+    return NULL;
 }
 
 int main() {
-    struct sigaction act;
-    act.sa_handler = handler;
-    sigemptyset(&act.sa_mask);
-    act.sa_flags = 0;
-    sigaction(SIGUSR1, &act, NULL);
+    sigset_t set;   //definisce le direttive per la ricezione dei segnali, quale segnale (o quali) si attende
+    sigemptyset(&set);
+    sigaddset(&set, SIGUSR1);
+
+    //SIGUSR1 non sarà visto né dal main thread né dagli altri thread creati in seguito. Maschera che impedisce la loro interruzione tramite SIGUSR1
+    int s = pthread_sigmask(SIG_BLOCK, &set, NULL);
+    if (s != 0) {
+        fprintf(stderr, "Errore in pthread_sigmask\n");
+        exit(EXIT_FAILURE);
+    }
+
+    //thread dedicato in attesa (sigwait) del segnale.
+    pthread_t sig_thread;
+    s = pthread_create(&sig_thread, NULL, signal_handler_thread, (void *)&set);
+    if (s != 0) {
+        fprintf(stderr, "Errore nella creazione del signal thread\n");
+        exit(EXIT_FAILURE);
+    }
+    //detach del thread: girerà in background per tutta la durata del programma e scollegato dal main thread
+    //Non servirà fare un join, non vengono allocate risorse
+    pthread_detach(sig_thread);
 
     pthread_mutex_init(&mutex_score, NULL);
 
@@ -147,7 +197,6 @@ int main() {
 
 
     printf("\nInizio simulazione...\n\n");
-    usleep(5000000);
     //inizializzazione cucina
     Kitchen kitchen;
     global_kitchen = &kitchen;
@@ -197,11 +246,24 @@ int main() {
         printf("Errore malloc customer_args");
         exit(EXIT_FAILURE);
     }
+    
+    //inizializzazioni variabili di stampa periodica
+    time_t last_print_time = time(NULL);
+    int print_interval = 3;
 
     while(kitchen.shared.state.customers_spawned < kitchen.shared.state.customers_total) { //finché non ho generato tutti i clienti previsti
-        
         usleep((rand_r(&random_seed) % 1000000) / kitchen.shared.game_speed); //attesa random prima di generare un nuovo cliente
-        sem_wait(&kitchen.shared.state.sem_free_spots); //aspetto che ci sia un posto libero nel ristorante (semaforo)
+
+        //controllo non bloccante, può stampare periodicamente anche se il ristorante è pieno
+        while (sem_trywait(&kitchen.shared.state.sem_free_spots) != 0) { 
+            // Continuiamo a stampare anche mentre aspettiamo che si liberi un posto
+            time_t current_time = time(NULL);
+            if (current_time - last_print_time >= print_interval) {
+                periodic_print_status(&kitchen);
+                last_print_time = current_time;
+            }
+            usleep(100000); // 100ms di attesa passiva per non bruciare la CPU
+        }
         //creazione cliente, un posto viene occupato, operazione thread safe
         pthread_mutex_lock(&kitchen.shared.mutex_counters);
 
@@ -235,6 +297,13 @@ int main() {
     //main thread aspetta che tutti i clienti escano dal ristorante
     int active_customers = 1;
     while (active_customers > 0) {
+        //stampa periodica
+        time_t current_time = time(NULL);
+        if (current_time - last_print_time >= print_interval) {
+            periodic_print_status(&kitchen);
+            last_print_time = current_time;
+        }
+
         usleep(1000000/kitchen.shared.game_speed);
         //operazione di controllo sempre thread safe
         pthread_mutex_lock(&kitchen.shared.mutex_counters);
