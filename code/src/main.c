@@ -310,9 +310,12 @@ int main() {
         active_customers = kitchen.shared.state.customers_in_restaurant;
         pthread_mutex_unlock(&kitchen.shared.mutex_counters);
     }
+    
     printf("Il ristorante è vuoto. Chiusura in corso...\n");
+    pthread_mutex_lock(&mutex_score);
     printf("Punteggio finale ottenuto: %d\n", score);
- 
+    pthread_mutex_unlock(&mutex_score);
+    
     pthread_mutex_lock(&kitchen.shared.mutex_counters);
     kitchen.shared.state.is_closed = 1;
     pthread_mutex_unlock(&kitchen.shared.mutex_counters);
@@ -340,7 +343,6 @@ int main() {
             exit(EXIT_FAILURE);
         }
     }
-
 
     //liberazione memoria allocata dinamicamente
     free(cook_args);

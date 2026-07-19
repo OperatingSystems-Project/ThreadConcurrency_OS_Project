@@ -1,0 +1,239 @@
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7ffffffee3b8) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7ffffffee3e8) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7ffffffeefc8) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7ffffffef028) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7ffffffefc68) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7ffffffefc98) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7ffffffefcc8) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7fffffff08a8) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7fffffff08d8) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7fffffff1518) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7fffffff1548) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7fffffff2188) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7fffffff21b8) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7fffffff2df8) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7fffffff3a98) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7fffffff46d8) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+==================
+WARNING: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) (pid=9932)
+    #0 pthread_mutex_unlock ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1458 (libtsan.so.2+0x5959a) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 cook_t code/src/restaurant.c:307 (ristorante_tsan+0x6e32) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+  Location is stack of main thread.
+
+  Mutex M0 (0x7fffffff4708) created at:
+    #0 pthread_mutex_init ../../../../src/libsanitizer/tsan/tsan_interceptors_posix.cpp:1398 (libtsan.so.2+0x5b908) (BuildId: 66d37dc704b813df6c813b77217284deb43a0042)
+    #1 parse_resources code/src/parser.c:178 (ristorante_tsan+0x300f) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+    #2 main code/src/main.c:160 (ristorante_tsan+0x3a78) (BuildId: b6ec51b6258d2ff6d6c3dfc8f5ba4e5e89b6ff2b)
+
+SUMMARY: ThreadSanitizer: unlock of an unlocked mutex (or by a wrong thread) code/src/restaurant.c:307 in cook_t
+==================
+ThreadSanitizer: reported 17 warnings

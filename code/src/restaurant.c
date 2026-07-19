@@ -299,11 +299,10 @@ void *cook_t(void *arg){
                                 usleep((kitchen->resources[i].clean_time * 1000000) / kitchen->shared.game_speed);
                                 kitchen->resources[i].units[j].status = RES_FREE;
                                 kitchen->resources[i].units[j].consecutive_dirty_uses = 0;
-                                pthread_mutex_unlock(&kitchen->resources[i].units[j].mutex_res);    //rilascio della risorsa
                                 pthread_mutex_unlock(&kitchen->sink_mutex); //rilascio del lavandino
                             }
                         }
-                        //rilascio della risorsa (necessario se ha successo solo il primo trylock)
+                        //rilascio della risorsa
                         pthread_mutex_unlock(&kitchen->resources[i].units[j].mutex_res);
                     }
                 }
@@ -380,14 +379,20 @@ void *waiter_t(void *arg){
                 int min_patience = 100;
                 int index = -1; //inizializzato a -1 per indicare "nessun cliente trovato"
                 
-                for (int i = 0; i < kitchen->max_customers; i++) {    
-                    pthread_mutex_lock(&kitchen->customers[i].mutex_patience);
+                for (int i = 0; i < kitchen->max_customers; i++) {
+                    pthread_mutex_lock(&kitchen->shared.mutex_counters);
+                    CustomerStatus current_status = kitchen->customers[i].status;
+                    pthread_mutex_unlock(&kitchen->shared.mutex_counters);
+                    
                     //ricerca di un cliente in attesa del cibo (ORDER_TAKEN)
-                    if (kitchen->customers[i].status == ORDER_TAKEN && kitchen->customers[i].patience_level < min_patience) {
-                        min_patience = kitchen->customers[i].patience_level;
-                        index = i;
-                    }
+                    if (current_status == ORDER_TAKEN){
+                        pthread_mutex_lock(&kitchen->customers[i].mutex_patience);
+                        if(kitchen->customers[i].patience_level < min_patience) {
+                            min_patience = kitchen->customers[i].patience_level;
+                            index = i;
+                        }    
                     pthread_mutex_unlock(&kitchen->customers[i].mutex_patience);
+                    }
                 }
                 
                 //cliente trovato = modifica, altrimenti niente
@@ -460,14 +465,26 @@ void *customer_t(void *arg){
     sem_post(&shared->sem_orders);
  
     //controllo del livello di pazienza
-    while(customer->time_to_serve < customer->patience_level && customer->number_of_dishes_served<ORDER_SIZE) {
-        
-        //1secondo "reale" diviso per game_speed. (1000000 microsecondi)
-        usleep(1000000 / shared->game_speed); 
+    while (1) {
+        pthread_mutex_lock(&customer->mutex_patience);
+        int current_time_to_serve = customer->time_to_serve;
+        int current_patience = customer->patience_level;
+        pthread_mutex_unlock(&customer->mutex_patience);
+
+        pthread_mutex_lock(&shared->mutex_counters);
+        int served_dishes = customer->number_of_dishes_served;
+        pthread_mutex_unlock(&shared->mutex_counters);
+
+        //condizione di uscita
+        if (current_time_to_serve >= current_patience || served_dishes >= ORDER_SIZE) {
+            break;
+        }
+
+        usleep(1000000 / shared->game_speed);
         
         pthread_mutex_lock(&customer->mutex_patience);
         if (customer->patience_level > customer->time_to_serve) {
-            customer->time_to_serve++;
+            customer->time_to_serve++; //cliente ha ancora pazienza
         }
         pthread_mutex_unlock(&customer->mutex_patience);
     }
@@ -478,20 +495,20 @@ void *customer_t(void *arg){
     pthread_mutex_unlock(&shared->mutex_counters);
 
     if(customer->time_to_serve >= customer->patience_level){
-        pthread_mutex_lock(&mutex_score);
-        //PENALITA' SE CLIENTE NON SERVITO
-        score -= customer->total_price*(log2(1 + ((double)customer->patience_level / (1 + customer->number_of_dishes_served))));
-        pthread_mutex_unlock(&mutex_score);
         pthread_mutex_lock(&shared->mutex_counters);
         shared->state.customers_left_unserved++;
         pthread_mutex_unlock(&shared->mutex_counters);
+        pthread_mutex_lock(&mutex_score);
+        //PENALITA' SE CLIENTE NON SERVITO
+        score -= customer->total_price*(log2(1 + ((double)customer->patience_level / (1 + customer->number_of_dishes_served))));
         printf("Customer thread lefted, customer_id=%d has run out of patience\n SCORE: %d\n", customer->id, score);
+        pthread_mutex_unlock(&mutex_score);
     } else if(customer->number_of_dishes_served==ORDER_SIZE){
         pthread_mutex_lock(&mutex_score);
         //PREMIO PER CLIENTE COMPLETAMENTE SERVITO
         score += customer->total_price*(1 - ((double)customer->time_to_serve / customer->patience_level));
-        pthread_mutex_unlock(&mutex_score);
         printf("Customer thread lefted, customer_id=%d has been completely served\n SCORE: %d\n", customer->id, score);
+        pthread_mutex_unlock(&mutex_score);
     }
  
     //posto libero, incrementato il semaforo
@@ -546,9 +563,13 @@ int ordinazioni(Kitchen *kitchen, WaiterArgs *waiter_arg) {
     Customer *cliente = &kitchen->customers[idx];
     printf("Cameriere %d ha preso l'ordine del cliente %d\n", waiter_arg->waiter_id, cliente->id);
 
+    pthread_mutex_lock(&cliente->mutex_patience);
+    int current_patience = cliente->patience_level;
+    pthread_mutex_unlock(&cliente->mutex_patience);
+
     for (int d = 0; d < ORDER_SIZE; d++) {    
         cliente->order[d].dish_status = ORDERED;
-        double slack = (double)(cliente->patience_level - cliente->order[d].cooking_time);
+        double slack = (double)(current_patience - cliente->order[d].cooking_time);
         double epsilon = 1.0;
         double priority = (double)cliente->order[d].price / fmax(slack, epsilon);
 
@@ -606,12 +627,12 @@ void priority_update(Kitchen *kitchen, CookQueue *coda) {
         
         pthread_mutex_lock(&cliente->mutex_patience);
         int current_patience = cliente->patience_level;
-        pthread_mutex_unlock(&cliente->mutex_patience);
-
         int remaining_patience = current_patience - cliente->time_to_serve;
+        pthread_mutex_unlock(&cliente->mutex_patience);
+        
         double current_slack = (double)(remaining_patience - dish->dish_ordered.cooking_time);
         double current_priority = (double)(dish->dish_ordered.price) / fmax(current_slack, dish->epsilon);
-        
+
         dish->slack = current_slack;
         dish->priority = current_priority;
 
