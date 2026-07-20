@@ -36,7 +36,6 @@ int parse_menu(const char *filename, Dish *menu_array, int *menu_size) {
 
         Dish *dish = &menu_array[count]; //menu_array = array creato in main
         memset(dish, 0, sizeof(Dish));   //azzera tutto, incluse le entry di resources[]
-        dish->ID_client = -1;            //-1 = piatto ancora "in menu", non assegnato a nessun cliente
 
         //estraggo nome
         char *token = strtok(line, ","); //primo token = da 0 a virgola (nome)

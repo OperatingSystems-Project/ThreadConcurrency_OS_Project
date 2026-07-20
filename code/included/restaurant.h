@@ -25,6 +25,8 @@
 // quindi 20 non basterebbe più: alziamo il limite lasciando margine futuro.
 #define MAX_RESOURCES_SIZE 64
 
+#define ENTER_PROB 40   //probabilità per cui un cameriere intrattiene un cliente
+
 //costanti solo in fase di testing
 #define PRINT_ALL 1
 
@@ -71,7 +73,6 @@ typedef struct {
     int cooking_time;
     char required_resources[MAX_REQ_PER_DISH][MAX_NAME_LEN];
     int req_count; //quante risorse diverse servono
-    int ID_client;
     DishesOrderedStatus dish_status; 
 } Dish;
 
@@ -101,6 +102,7 @@ typedef struct {
     int head;
     int tail;
     int count;
+    int total_cooking_time; //algoritmo di assegnazione dei piatti ai cuochi basato sul carico di lavoro in termini di tempo
     pthread_mutex_t mutex_queue;    //controlla che non ci sia cameriere e cuoco che da/prende comanda nello stesso momento
     sem_t sem_empty;              //mi dice se ci sono spazi liberi (serve al cameriere) 
     sem_t sem_full;               //serve al cuoco per sapere se c'è qualcosa da cucinare, qunado cameriere insersice una comanda chiama sem_post(&sem_full) e svelgia un cucoco
@@ -133,7 +135,6 @@ typedef struct {
     int customers_left_unserved;        //andati via arrabbiati
     sem_t sem_free_spots;  //semaforo che indica quanti posti liberi ci sono nel ristorante (serve al customer thread per capire se può entrare o no)
     int is_closed; 
-    int dishes_ordered; //numero di piatti ordinati in un dato momento
 } RestaurantState;
 
 typedef struct {

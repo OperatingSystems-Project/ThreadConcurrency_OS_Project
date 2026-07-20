@@ -78,17 +78,6 @@ int main() {
         exit(EXIT_FAILURE);
     }
 
-    //thread dedicato in attesa (sigwait) del segnale.
-    pthread_t sig_thread;
-    s = pthread_create(&sig_thread, NULL, signal_handler_thread, (void *)&set);
-    if (s != 0) {
-        fprintf(stderr, "Errore nella creazione del signal thread\n");
-        exit(EXIT_FAILURE);
-    }
-    //detach del thread: girerà in background per tutta la durata del programma e scollegato dal main thread
-    //Non servirà fare un join, non vengono allocate risorse
-    pthread_detach(sig_thread);
-
     pthread_mutex_init(&mutex_score, NULL);
 
     //configurazione variabili d'ambiente
@@ -201,6 +190,17 @@ int main() {
     Kitchen kitchen;
     global_kitchen = &kitchen;
     init_kitchen(&kitchen, &menu, resources, resources_size, num_cooks, max_customers, total_customers, game_speed, num_waiters);
+
+    //thread dedicato in attesa (sigwait) del segnale.
+    pthread_t sig_thread;
+    s = pthread_create(&sig_thread, NULL, signal_handler_thread, (void *)&set);
+    if (s != 0) {
+        fprintf(stderr, "Errore nella creazione del signal thread\n");
+        exit(EXIT_FAILURE);
+    }
+    //detach del thread: girerà in background per tutta la durata del programma e scollegato dal main thread
+    //Non servirà fare un join, non vengono allocate risorse
+    pthread_detach(sig_thread);
 
     //inizializzazione thread cuochi
     pthread_t cook_threads[num_cooks];  //tanti thread quanti sono i cuochi
@@ -317,23 +317,30 @@ int main() {
     pthread_mutex_unlock(&mutex_score);
     
     pthread_mutex_lock(&kitchen.shared.mutex_counters);
-    kitchen.shared.state.is_closed = 1;
+    kitchen.shared.state.is_closed = 1; //segnalazione per i cuochi
     pthread_mutex_unlock(&kitchen.shared.mutex_counters);
- 
+
+    //risveglio dei cuochi
     for (int i = 0; i < num_cooks; i++) {
         sem_post(&kitchen.cook_queues[i].sem_full);
     }
 
-    for (int i = 0; i < num_waiters; i++) {
-        sem_post(&kitchen.shared.sem_orders);
-    }
-    
     //attesa terminazione thread cuochi
     for (int i = 0; i < num_cooks; i++) {
         if (pthread_join(cook_threads[i], NULL) != 0) { //controllo sulla riuscita della terminazione del thread
             fprintf(stderr, "Errore nella terminazione del thread cuoco %d\n", i);
             exit(EXIT_FAILURE);
         }
+    }
+ 
+    pthread_mutex_lock(&kitchen.shared.mutex_counters);
+    kitchen.shared.state.is_closed = 2; //segnalazione per i camerieri
+    pthread_mutex_unlock(&kitchen.shared.mutex_counters);
+    
+    //segnalazione ai camerieri nel caso di notifiche restanti o wait sospesi
+    for (int i = 0; i < num_waiters; i++) {
+        sem_post(&kitchen.shared.sem_orders);
+        sem_post(&kitchen.waiter_mailboxes[i].sem_notify);  
     }
 
     //attesa terminazione thread camerieri
