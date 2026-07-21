@@ -24,7 +24,7 @@ void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resource
     k->max_customers = max_customers;
     k->num_waiters = num_waiters;
 
-    //inizializzazione dell'array di mailbox
+    //inizializzazione dell'array di mailbox = message passing tra thread
     k->waiter_mailboxes = malloc(num_waiters * sizeof(WaiterMailbox));
     if (k->waiter_mailboxes == NULL) {
         printf("Errore malloc waiter_mailboxes");
@@ -264,7 +264,7 @@ void *cook_t(void *arg){
                 }
 
                 //se le risorse sono troppo sporche, lavaggio prima di cucinare
-                if(dirtiness_level >= 3) {              
+                if(dirtiness_level >= 5) {              
                     pthread_mutex_lock(&kitchen->sink_mutex); //attesa bloccante
                     
                     usleep((previous_cleaning_time * 1000000) / kitchen->shared.game_speed);
@@ -362,7 +362,7 @@ void *cook_t(void *arg){
             }
             //se non c'è nulla da pulire il cook thread esegue un backoff, altrimenti rimane bloccato
             if (cleaned_something == 0) {
-                usleep(100000); 
+                usleep(1000000 / kitchen->shared.game_speed); 
             }
         }  
     }    
@@ -456,7 +456,7 @@ void *waiter_t(void *arg){
                 
                 //cliente trovato = modifica, altrimenti niente
                 if (index != -1) {
-                    int entertainment = (rand_r(&random_seed) % 21) - 5;
+                    int entertainment = (rand_r(&random_seed) % 100) - 5;
                     
                     pthread_mutex_lock(&kitchen->customers[index].mutex_patience);
                     kitchen->customers[index].patience_level += entertainment;
@@ -503,9 +503,23 @@ void *customer_t(void *arg){
         customer->order[i].name[MAX_NAME_LEN - 1] = '\0'; //assicuro che il nome del piatto sia terminato correttamente
         customer->order[i].dish_status = SELECTED;
     }
-    pthread_mutex_unlock(&shared->mutex_counters);
+    // 1. Base solida: il tempo di cottura + un fattore di attesa in coda stimato (es. proporzionale al numero di cuochi/clienti)
+  //  int base_patience = customer->total_cooking_time * 2 + 50;
 
-    customer->patience_level = (rand_r(&random_seed) % customer->total_cooking_time) + customer->total_cooking_time +1;
+    // 2. Un range di randomizzazione sano (es. fino al doppio del tempo di cottura)
+   // int random_range = customer->total_cooking_time * 2;
+   // customer->patience_level = base_patience + (rand_r(&random_seed) % random_range);
+ //   customer->patience_level = (rand_r(&random_seed) % (customer->total_cooking_time))+ 100;  
+   // pthread_mutex_unlock(&shared->mutex_counters);
+
+
+    int load_factor = shared->state.customers_in_restaurant;
+    // margine base proporzionale al carico attuale del ristorante
+    int base_patience = customer->total_cooking_time + (customer->total_cooking_time / 2) * load_factor;
+    int random_range = customer->total_cooking_time;
+
+    customer->patience_level = base_patience + (rand_r(&random_seed) % random_range);
+    pthread_mutex_unlock(&shared->mutex_counters);
 
     printf("Customer thread started, customer_id=%d, patience_level=%d\n", customer->id, customer->patience_level);
 
@@ -648,7 +662,7 @@ int ordinazioni(Kitchen *kitchen, WaiterArgs *waiter_arg) {
         cliente->order[d].dish_status = ORDERED;
         double slack = (double)(current_patience - cliente->order[d].cooking_time);
         double epsilon = (double)cliente->order[d].cooking_time;
-        double priority = (double)cliente->order[d].price / fmax(slack, epsilon);
+        double priority = (double)cliente->order[d].price / (fmax(slack, epsilon)*(ORDER_SIZE-cliente->number_of_dishes_served));       //da valutare (risorse)*(ORDER_SIZE-cliente->number_of_dishes_served)
 
         AssignedDish piatto = { 
             .dish_ordered = cliente->order[d], 
@@ -691,41 +705,52 @@ void servi_piatto(Kitchen *kitchen, int table_slot, AssignedDish comanda) {
 
 void priority_update(Kitchen *kitchen, CookQueue *coda) {
     if (coda->count <= 1) {
-        return; //niente da confrontare/aggiornare
+        return; //niente da confrontare/ordinare
     }
 
-    int best_idx = coda->head;
-    double max_priority = -1.0;
-
-    //scansione di tutti gli elementi validi nella coda
+    //1) ricalcolo priorità/slack aggiornati per ogni piatto in coda
     for (int i = 0; i < coda->count; i++) {
         int curr_idx = (coda->head + i) % MAX_COOK_QUEUE;
         AssignedDish *dish = &coda->items[curr_idx];
-        
+
         Customer *cliente = &kitchen->customers[dish->table_slot];
-        
+
         pthread_mutex_lock(&cliente->mutex_patience);
         int current_patience = cliente->patience_level;
-        int remaining_patience = current_patience - cliente->time_to_serve;
+        int current_time_to_serve = cliente->time_to_serve; //letto sotto lo stesso lock: era il bug precedente
         pthread_mutex_unlock(&cliente->mutex_patience);
-        
+
+        int remaining_patience = current_patience - current_time_to_serve;
         double current_slack = (double)(remaining_patience - dish->dish_ordered.cooking_time);
-        double current_priority = (double)(dish->dish_ordered.price) / fmax(current_slack, dish->epsilon);
+        double current_priority = (double)(dish->dish_ordered.price) / (fmax(current_slack, dish->epsilon)*(ORDER_SIZE-cliente->number_of_dishes_served));    //*(ORDER_SIZE-cliente->number_of_dishes_served)
 
         dish->slack = current_slack;
         dish->priority = current_priority;
-
-        if (current_priority > max_priority) {
-            max_priority = current_priority;
-            best_idx = curr_idx;
-        }
     }
 
-    //se l'elemento con priorità massima non è già in head, lo scambiamo
-    if (best_idx != coda->head) {
-        AssignedDish temp = coda->items[coda->head];
-        coda->items[coda->head] = coda->items[best_idx];
-        coda->items[best_idx] = temp;
+    //2) selection sort sulla coda circolare, per priorità decrescente a partire da head
+    //   costo O(count^2), accettabile perché MAX_COOK_QUEUE=50 e coda->mutex_queue è già
+    //   detenuto dal chiamante (cook_t), quindi nessun altro thread tocca la coda nel frattempo
+    for (int i = 0; i < coda->count - 1; i++) {
+        int best_logical = i;
+        int best_phys = (coda->head + i) % MAX_COOK_QUEUE;
+        double best_priority = coda->items[best_phys].priority;
+
+        for (int j = i + 1; j < coda->count; j++) {
+            int phys_j = (coda->head + j) % MAX_COOK_QUEUE;
+            if (coda->items[phys_j].priority > best_priority) {
+                best_priority = coda->items[phys_j].priority;
+                best_logical = j;
+                best_phys = phys_j;
+            }
+        }
+
+        if (best_logical != i) {
+            int phys_i = (coda->head + i) % MAX_COOK_QUEUE;
+            AssignedDish temp = coda->items[phys_i];
+            coda->items[phys_i] = coda->items[best_phys];
+            coda->items[best_phys] = temp;
+        }
     }
 }
 

@@ -25,7 +25,7 @@
 // quindi 20 non basterebbe più: alziamo il limite lasciando margine futuro.
 #define MAX_RESOURCES_SIZE 64
 
-#define ENTER_PROB 40   //probabilità per cui un cameriere intrattiene un cliente
+#define ENTER_PROB 20   //probabilità (inverso) per cui un cameriere intrattiene un cliente
 
 //costanti solo in fase di testing
 #define PRINT_ALL 1
