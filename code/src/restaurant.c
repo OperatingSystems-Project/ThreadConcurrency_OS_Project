@@ -13,6 +13,15 @@ void converti_env(int *var, char *env_var) {
     }
 }
 
+void converti_seed(unsigned int *seed, char *env_seed){
+    if (env_seed != NULL){
+        *seed = atoi(env_seed);
+    } else {
+        fprintf(stderr, "ERRORE: variabile d'ambiente non impostata!\n");
+        exit (EXIT_FAILURE);       
+    }
+}
+
 // NB: l'inizializzazione delle risorse (creazione di una ResourceGroup per ogni
 // tipo, con le rispettive ResourceUnit e relativi mutex) avviene già interamente
 // dentro parse_resources() in parser.c: non serve più una init_resources() a parte.
@@ -40,7 +49,6 @@ void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resource
     k->shared.menu = menu;
     k->shared.game_speed = game_speed;
     pthread_mutex_init(&k->shared.mutex_counters, NULL);
-    pthread_mutex_init(&k->shared.mutex_dish, NULL);
  
     k->shared.state.customers_in_restaurant = 0;
     k->shared.state.customers_spawned = 0;
@@ -79,9 +87,6 @@ void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resource
         k->customers[i].number_of_dishes_served = 0;
         k->customers[i].total_price = 0;
         pthread_mutex_init(&k->customers[i].mutex_patience, NULL);
-    }
-    for (int i = 0; i < max_customers; i++) {
-        k->customers[i].status = NOT_PRESENT;
     }
 }
 
@@ -264,7 +269,7 @@ void *cook_t(void *arg){
                 }
 
                 //se le risorse sono troppo sporche, lavaggio prima di cucinare
-                if(dirtiness_level >= 5) {              
+                if(dirtiness_level >= DIRTY_THRESHOLD) {              
                     pthread_mutex_lock(&kitchen->sink_mutex); //attesa bloccante
                     
                     usleep((previous_cleaning_time * 1000000) / kitchen->shared.game_speed);
@@ -326,7 +331,7 @@ void *cook_t(void *arg){
                 // NESSUN piatto in tutta la coda ha le risorse necessarie disponibili (STALLO).
                 pthread_mutex_unlock(&coda->mutex_queue);
                 sem_post(&coda->sem_full); // Restituisce il "gettone" del semaforo per non alterare il conteggio
-                usleep(1500000 / kitchen->shared.game_speed); // Backoff: cede la CPU in attesa che si liberi un forno
+                usleep(BACKOFF_TIME / kitchen->shared.game_speed); // Backoff: cede la CPU in attesa che si liberi un forno
                 continue;
             }
         }
@@ -362,7 +367,7 @@ void *cook_t(void *arg){
             }
             //se non c'è nulla da pulire il cook thread esegue un backoff, altrimenti rimane bloccato
             if (cleaned_something == 0) {
-                usleep(1000000 / kitchen->shared.game_speed); 
+                usleep(BACKOFF_TIME / kitchen->shared.game_speed); 
             }
         }  
     }    
@@ -374,7 +379,6 @@ void *waiter_t(void *arg){
     int waiter_id = waiter_arg->waiter_id;
     Kitchen *kitchen = waiter_arg->kitchen;
     unsigned int random_seed = waiter_arg->random_seed + waiter_id; //ogni cameriere ha un seme diverso, così non si comportano tutti allo stesso modo
-    int orders_in_queue = 0; //numero di ordini in coda per quel cameriere, inizialmente 0
 
     printf("Waiter thread started, waiter_id=%d\n", waiter_arg->waiter_id);
  
@@ -430,12 +434,13 @@ void *waiter_t(void *arg){
         if(sem_trywait(&kitchen->shared.sem_orders)==0){
             //c'è un ordine allora lo elaboro
             ordinazioni(kitchen, waiter_arg);
-            usleep(1000000 / kitchen->shared.game_speed);
+            usleep(BACKOFF_TIME / kitchen->shared.game_speed);
         } else {
             // non ci sono ordini, intrattengo
             int prob = rand_r(&random_seed) % 100;
             if (prob > ENTER_PROB) {
-                int min_patience = 100;
+                int min_slack = MAX_CUSTOMER*100;
+               
                 int index = -1; //inizializzato a -1 per indicare "nessun cliente trovato"
                 
                 for (int i = 0; i < kitchen->max_customers; i++) {
@@ -446,10 +451,11 @@ void *waiter_t(void *arg){
                     //ricerca di un cliente in attesa del cibo (ORDER_TAKEN)
                     if (current_status == ORDER_TAKEN){
                         pthread_mutex_lock(&kitchen->customers[i].mutex_patience);
-                        if(kitchen->customers[i].patience_level < min_patience) {
-                            min_patience = kitchen->customers[i].patience_level;
+                        int slack = kitchen->customers[i].patience_level - kitchen->customers[i].time_to_serve;
+                        if (slack < min_slack) {
+                            min_slack = slack;
                             index = i;
-                        }    
+                        }   
                     pthread_mutex_unlock(&kitchen->customers[i].mutex_patience);
                     }
                 }
@@ -474,8 +480,8 @@ void *waiter_t(void *arg){
                         printf("Cameriere %d interagisce con cliente %d, nessun effetto sulla pazienza\n", waiter_id, kitchen->customers[index].id);                       
                     }
                 }
-                usleep(1000000 / kitchen->shared.game_speed);
-            } else usleep(1000000 / kitchen->shared.game_speed);    //backoff, evita busy waiting e consumo della CPU
+                usleep(BACKOFF_TIME / kitchen->shared.game_speed);
+            } else usleep(BACKOFF_TIME / kitchen->shared.game_speed);    //backoff, evita busy waiting e consumo della CPU
         }
     }
 
@@ -503,15 +509,6 @@ void *customer_t(void *arg){
         customer->order[i].name[MAX_NAME_LEN - 1] = '\0'; //assicuro che il nome del piatto sia terminato correttamente
         customer->order[i].dish_status = SELECTED;
     }
-    // 1. Base solida: il tempo di cottura + un fattore di attesa in coda stimato (es. proporzionale al numero di cuochi/clienti)
-  //  int base_patience = customer->total_cooking_time * 2 + 50;
-
-    // 2. Un range di randomizzazione sano (es. fino al doppio del tempo di cottura)
-   // int random_range = customer->total_cooking_time * 2;
-   // customer->patience_level = base_patience + (rand_r(&random_seed) % random_range);
- //   customer->patience_level = (rand_r(&random_seed) % (customer->total_cooking_time))+ 100;  
-   // pthread_mutex_unlock(&shared->mutex_counters);
-
 
     int load_factor = shared->state.customers_in_restaurant;
     // margine base proporzionale al carico attuale del ristorante
@@ -553,7 +550,7 @@ void *customer_t(void *arg){
             break;
         }
 
-        usleep(1000000 / shared->game_speed);
+        usleep(BACKOFF_TIME / shared->game_speed);
         
         pthread_mutex_lock(&customer->mutex_patience);
         if (customer->patience_level > customer->time_to_serve) {
@@ -578,13 +575,13 @@ void *customer_t(void *arg){
         pthread_mutex_unlock(&shared->mutex_counters);
         pthread_mutex_lock(&mutex_score);
         //PENALITA' SE CLIENTE NON SERVITO
-        score -= customer->total_price*(log2(1 + ((double)final_patience_level / (1 + customer->number_of_dishes_served))));
+        score -= (int)ceil(customer->total_price*(log2(1 + ((double)final_patience_level / (1 + customer->number_of_dishes_served)))));
         printf("Customer thread lefted, customer_id=%d has run out of patience\n SCORE: %d\n", customer->id, score);
         pthread_mutex_unlock(&mutex_score);
     } else if(customer->number_of_dishes_served==ORDER_SIZE){
         pthread_mutex_lock(&mutex_score);
         //PREMIO PER CLIENTE COMPLETAMENTE SERVITO
-        score += customer->total_price*(1 - ((double)final_time_to_serve / final_patience_level));
+        score += (int)ceil(customer->total_price*(1 - ((double)final_time_to_serve / final_patience_level)));
         printf("Customer thread lefted, customer_id=%d has been completely served\n SCORE: %d\n", customer->id, score);
         pthread_mutex_unlock(&mutex_score);
     }
@@ -596,7 +593,6 @@ void *customer_t(void *arg){
 
 void assegna_piatto(Kitchen *kitchen, AssignedDish piatto) {
     int cuoco = 0;
-    int minimo = MAX_COOK_QUEUE + 1;
 
     //trovo il cuoco più libero (in termini di tempo) -> pseudo SJF
     int minimo_lavoro = -1;

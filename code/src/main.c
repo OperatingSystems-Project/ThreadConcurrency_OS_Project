@@ -99,7 +99,7 @@ int main() {
     converti_env(&max_customers, max_customers_sim_env);
     converti_env(&total_customers, total_customers_env);
     converti_env(&game_speed, game_speed_env);
-    converti_env(&random_seed, random_seed_env);
+    converti_seed(&random_seed, random_seed_env);
     
     printf("num_cooks=%d\n", num_cooks);
     printf("num_waiters=%d\n", num_waiters);
@@ -262,7 +262,7 @@ int main() {
                 periodic_print_status(&kitchen);
                 last_print_time = current_time;
             }
-            usleep(100000); // 100ms di attesa passiva per non bruciare la CPU
+            usleep(BACKOFF_TIME / 10); // 100ms di attesa passiva per non bruciare la CPU
         }
         //creazione cliente, un posto viene occupato, operazione thread safe
         pthread_mutex_lock(&kitchen.shared.mutex_counters);
@@ -304,7 +304,7 @@ int main() {
             last_print_time = current_time;
         }
 
-        usleep(1000000/kitchen.shared.game_speed);
+        usleep(BACKOFF_TIME / kitchen.shared.game_speed);
         //operazione di controllo sempre thread safe
         pthread_mutex_lock(&kitchen.shared.mutex_counters);
         active_customers = kitchen.shared.state.customers_in_restaurant;

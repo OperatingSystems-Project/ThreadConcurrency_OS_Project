@@ -26,6 +26,8 @@
 #define MAX_RESOURCES_SIZE 64
 
 #define ENTER_PROB 20   //probabilità (inverso) per cui un cameriere intrattiene un cliente
+#define DIRTY_THRESHOLD 3   //soglia di somme di utilizzi consecutivi per risorse usate nella preparazione dello stesso piatto
+#define BACKOFF_TIME 1000000    //tempo di backoff
 
 //costanti solo in fase di testing
 #define PRINT_ALL 1
@@ -139,7 +141,6 @@ typedef struct {
 
 typedef struct {
     pthread_mutex_t mutex_counters;     //protegge variabili ingressi e uscite fisiche (2 mutex così persone non rimangono bloccate se si sta aggiornando lo score)
-    pthread_mutex_t mutex_dish;
     int game_speed;
     Menu *menu;  
     RestaurantState state; 
@@ -180,6 +181,7 @@ typedef struct {
   } CustomerArgs;
 
 void converti_env(int *var, char *env_var);
+void converti_seed(unsigned int *seed, char *env_seed);
 void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, int game_speed, int num_waiters);
 void assegna_piatto(Kitchen *kitchen, AssignedDish piatto);
 int ordinazioni(Kitchen *kitchen, WaiterArgs *waiter_arg);
