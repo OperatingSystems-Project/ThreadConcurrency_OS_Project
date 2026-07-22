@@ -1,3 +1,6 @@
+#define _POSIX_C_SOURCE 200809L
+#define _DEFAULT_SOURCE
+
 #include <stdio.h>
 #include <stdlib.h>
 #include "../included/parser.h"
@@ -7,6 +10,10 @@
 void converti_env(int *var, char *env_var) {
     if (env_var != NULL){
         *var = atoi(env_var);
+        if (*var <= 0) {
+            fprintf(stderr, "ERRORE: Il valore della variabile essere maggiore di 0!\n");
+            exit(INVALID_PARAMETER);
+        }
     } else {
         fprintf(stderr, "ERRORE: variabile d'ambiente non impostata!\n");
         exit (EXIT_FAILURE);       
@@ -15,17 +22,24 @@ void converti_env(int *var, char *env_var) {
 
 void converti_seed(unsigned int *seed, char *env_seed){
     if (env_seed != NULL){
-        *seed = atoi(env_seed);
+        *seed = (unsigned int)strtoul(env_seed, NULL, 10);
+        if (*seed == 0) {
+            fprintf(stderr, "ERRORE: Il valore della variabile deve essere diverso da 0!\n");
+            exit(INVALID_PARAMETER);
+        }
     } else {
         fprintf(stderr, "ERRORE: variabile d'ambiente non impostata!\n");
         exit (EXIT_FAILURE);       
     }
 }
 
-
 void converti_speed(double *speed, char *env_speed){
     if (env_speed != NULL){
-        *speed = atoi(env_speed);
+        *speed = atof(env_speed);
+        if (*speed <= 0.0) {
+            fprintf(stderr, "ERRORE: GAME_SPEED deve essere un numero maggiore di 0!\n");
+            exit(INVALID_PARAMETER);
+        }
     } else {
         fprintf(stderr, "ERRORE: variabile d'ambiente non impostata!\n");
         exit (EXIT_FAILURE);       
@@ -36,7 +50,7 @@ void converti_speed(double *speed, char *env_speed){
 // tipo, con le rispettive ResourceUnit e relativi mutex) avviene già interamente
 // dentro parse_resources() in parser.c: non serve più una init_resources() a parte.
 
-void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, int game_speed, int num_waiters) {
+void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, double game_speed, int num_waiters) {
     k->resources = resources;
     k->resources_size = resources_size;
     k->num_cooks = num_cooks;
@@ -50,7 +64,15 @@ void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resource
         exit(EXIT_FAILURE);
     }
     for (int i = 0; i < num_waiters; i++) {
+        k->waiter_mailboxes[i].capacity = ORDER_SIZE * max_customers;
+        k->waiter_mailboxes[i].items = malloc(k->waiter_mailboxes[i].capacity * sizeof(AssignedDish));
+        if (k->waiter_mailboxes[i].items == NULL) {
+            printf("Errore malloc waiter_mailboxes[i].items");
+            exit(EXIT_FAILURE);
+        }
         k->waiter_mailboxes[i].count = 0;
+        k->waiter_mailboxes[i].head = 0;
+        k->waiter_mailboxes[i].tail = 0;
         pthread_mutex_init(&k->waiter_mailboxes[i].mutex_notify, NULL);
         sem_init(&k->waiter_mailboxes[i].sem_notify, 0, 0);
     }
@@ -173,7 +195,10 @@ void *cook_t(void *arg){
                         if(strcmp(kitchen->resources[j].name, tmp_comanda.dish_ordered.required_resources[req]) == 0){
                             int best_k = -1, best_dirty = 0;
                             for(int k=0; k<kitchen->resources[j].total_quantity; k++){
-                                pthread_mutex_lock(&kitchen->resources[j].units[k].mutex_res);
+                                //controllo sulle risorse non bloccante, se un cuoco sta usando la risorsa si passa avanti
+                                if (pthread_mutex_trylock(&kitchen->resources[j].units[k].mutex_res) != 0) {
+                                    continue;
+                                }
 
                                 int already_picked = 0;
                                 for(int p=0; p<tmp_assigned_count; p++){
@@ -244,9 +269,14 @@ void *cook_t(void *arg){
                 coda->count--;
                 coda->total_cooking_time -= comanda.dish_ordered.cooking_time;
                 pthread_mutex_unlock(&coda->mutex_queue);
-                
-                if (customer_gone) {
-                    //controllo sulle risorse (se presenti) erroneamente trattenute/allocate (se il cliente non c'è)
+
+                pthread_mutex_lock(&kitchen->shared.mutex_counters);
+                int really_gone = (kitchen->customers[comanda.table_slot].status == CUSTOMER_LEFT || kitchen->customers[comanda.table_slot].id != comanda.customer_id);
+                pthread_mutex_unlock(&kitchen->shared.mutex_counters);
+
+                if (really_gone) {
+                    printf("Cuoco %d scarta %s (in coda) perché il cliente %d se n'è andato.\n", cook_id, comanda.dish_ordered.name, comanda.customer_id);
+                    //liberazione delle risorse
                     for (int j = 0; j < tmp_assigned_count; j++) {
                         pthread_mutex_lock(&tmp_assigned_resources[j]->mutex_res);
                         tmp_assigned_resources[j]->status = RES_FREE;
@@ -301,23 +331,23 @@ void *cook_t(void *arg){
                 usleep((comanda.dish_ordered.cooking_time * 1000000) / kitchen->shared.game_speed);
                 printf("cuoco %d ha finito %s per cliente %d...\n", cook_id, comanda.dish_ordered.name, comanda.customer_id);
 
-                //aumento degli usi consecutivi e rilascio risorse
-                for(int j=0; j<assigned_resources_count; j++){
-                    pthread_mutex_lock(&assigned_resources[j]->mutex_res);
-                    assigned_resources[j]->consecutive_dirty_uses++;
-                    assigned_resources[j]->status = RES_FREE;
-                    pthread_mutex_unlock(&assigned_resources[j]->mutex_res);
-                }
-
                 //lavaggio post cottura (se possibile, non bloccante)
+                int washed = 0;
                 if (pthread_mutex_trylock(&kitchen->sink_mutex) == 0) {
                     usleep((comanda.cleaning_time_required * 1000000) / kitchen->shared.game_speed);
-                    for(int j=0; j<assigned_resources_count; j++){
-                        pthread_mutex_lock(&assigned_resources[j]->mutex_res);
-                        assigned_resources[j]->consecutive_dirty_uses = 0;
-                        pthread_mutex_unlock(&assigned_resources[j]->mutex_res);
-                    }
+                    washed = 1;
                     pthread_mutex_unlock(&kitchen->sink_mutex);
+                }
+
+                for(int j=0; j<assigned_resources_count; j++){
+                    pthread_mutex_lock(&assigned_resources[j]->mutex_res);
+                    if (washed) {
+                        assigned_resources[j]->consecutive_dirty_uses = 0;
+                    } else {
+                        assigned_resources[j]->consecutive_dirty_uses++;
+                    }
+                    assigned_resources[j]->status = RES_FREE;
+                    pthread_mutex_unlock(&assigned_resources[j]->mutex_res);
                 }
 
                 pthread_mutex_lock(&kitchen->shared.mutex_counters);
@@ -326,22 +356,32 @@ void *cook_t(void *arg){
 
                 //secondo controllo sulla presenza del cliente (post cottura, nel mentre potrebbe essere uscito)
                 if (!customer_gone) {
-                    //rilascio delle risorse nella mailbox
                     pthread_mutex_lock(&kitchen->waiter_mailboxes[target_waiter].mutex_notify);
-                    int mail_idx = kitchen->waiter_mailboxes[target_waiter].count;
-                    kitchen->waiter_mailboxes[target_waiter].items[mail_idx] = comanda;
-                    kitchen->waiter_mailboxes[target_waiter].count++;
+                    
+                    if (kitchen->waiter_mailboxes[target_waiter].count < kitchen->waiter_mailboxes[target_waiter].capacity) {
+                        int tail_idx = kitchen->waiter_mailboxes[target_waiter].tail;
+                        kitchen->waiter_mailboxes[target_waiter].items[tail_idx] = comanda;
+                        
+                        //avanzamento circolare del tail
+                        kitchen->waiter_mailboxes[target_waiter].tail = (tail_idx + 1) % kitchen->waiter_mailboxes[target_waiter].capacity;
+                        kitchen->waiter_mailboxes[target_waiter].count++;
+                        
+                        //segnalazione
+                        sem_post(&kitchen->waiter_mailboxes[target_waiter].sem_notify);
+                    } else {
+                        fprintf(stderr, "ERRORE INTERNO: mailbox cameriere %d piena (capacity=%d), piatto scartato\n",
+                                target_waiter, kitchen->waiter_mailboxes[target_waiter].capacity);
+                    }
+                    
                     pthread_mutex_unlock(&kitchen->waiter_mailboxes[target_waiter].mutex_notify);
-
-                    sem_post(&kitchen->waiter_mailboxes[target_waiter].sem_notify);
                 } else {
                     printf("Cuoco %d butta via %s perché il cliente %d se n'è andato.\n", cook_id, comanda.dish_ordered.name, comanda.customer_id);
                 }
             } else {
-                // NESSUN piatto in tutta la coda ha le risorse necessarie disponibili (STALLO).
+                //NESSUN piatto in tutta la coda ha le risorse necessarie disponibili (STALLO).
                 pthread_mutex_unlock(&coda->mutex_queue);
-                sem_post(&coda->sem_full); // Restituisce il "gettone" del semaforo per non alterare il conteggio
-                usleep(BACKOFF_TIME / kitchen->shared.game_speed); // Backoff: cede la CPU in attesa che si liberi un forno
+                sem_post(&coda->sem_full);
+                usleep(BACKOFF_TIME / kitchen->shared.game_speed); //backoff
                 continue;
             }
         }
@@ -357,14 +397,19 @@ void *cook_t(void *arg){
                             
                             //tentativo di occupare il lavandino (sink_mutex)
                             if (pthread_mutex_trylock(&kitchen->sink_mutex) == 0) {
-                                printf("Cuoco %d pulisce la risorsa %s...\n", cook_id, kitchen->resources[i].name);
                                 kitchen->resources[i].units[j].status = RES_IN_USE;
-                                //tempo di pulizia della risorsa (ancora bloccata)
+                                pthread_mutex_unlock(&kitchen->resources[i].units[j].mutex_res);
+
+                                //tempo di pulizia
                                 usleep((kitchen->resources[i].clean_time * 1000000) / kitchen->shared.game_speed);
+
+                                //cambio di stato (mutex non trattenuto durante la usleep)
+                                pthread_mutex_lock(&kitchen->resources[i].units[j].mutex_res);
                                 kitchen->resources[i].units[j].status = RES_FREE;
                                 kitchen->resources[i].units[j].consecutive_dirty_uses = 0;
-                                pthread_mutex_unlock(&kitchen->sink_mutex); //rilascio del lavandino
+                                pthread_mutex_unlock(&kitchen->sink_mutex);
 
+                                printf("Cuoco %d pulisce la risorsa %s\n", cook_id, kitchen->resources[i].name);
                                 cleaned_something = 1;
                             }
                         }
@@ -409,17 +454,19 @@ void *waiter_t(void *arg){
             }
         }
 
-        //RICEZIONE NOTIFICHE DA CUOCHI E CONSEGNA PIATTI AI CLIENTI
-        //logica senza polling, non bloccante e senza busy waiting
+        //RICEZIONE NOTIFICHE DA CUOCHI E CONSEGNA PIATTI AI CLIENTI: logica senza polling, non bloccante e senza busy waiting
         while (sem_trywait(&kitchen->waiter_mailboxes[waiter_id].sem_notify) == 0) {
             
             //se sem_trywait restituisce 0, c'è un messaggio
             pthread_mutex_lock(&kitchen->waiter_mailboxes[waiter_id].mutex_notify);
             
-            //solo l'ultima notifica inserita (logica FIFO)
-            int idx = kitchen->waiter_mailboxes[waiter_id].count - 1;
-            AssignedDish comanda = kitchen->waiter_mailboxes[waiter_id].items[idx];
-            kitchen->waiter_mailboxes[waiter_id].count--; // Riduco il contatore
+            //prelevato il primo piatto pronto (logica FIFO/Coda circolare)
+            int head_idx = kitchen->waiter_mailboxes[waiter_id].head;
+            AssignedDish comanda = kitchen->waiter_mailboxes[waiter_id].items[head_idx];
+            
+            //avanzamento circolare dell'head
+            kitchen->waiter_mailboxes[waiter_id].head = (head_idx + 1) % kitchen->waiter_mailboxes[waiter_id].capacity;
+            kitchen->waiter_mailboxes[waiter_id].count--;
             
             pthread_mutex_unlock(&kitchen->waiter_mailboxes[waiter_id].mutex_notify);
 
@@ -449,13 +496,16 @@ void *waiter_t(void *arg){
             // non ci sono ordini, intrattengo
             int prob = rand_r(&random_seed) % 100;
             if (prob > ENTER_PROB) {
-                int min_slack = MAX_CUSTOMER*100;
+                int min_slack = INT_MAX;
                
                 int index = -1; //inizializzato a -1 per indicare "nessun cliente trovato"
+                int target_id = -1;
                 
                 for (int i = 0; i < kitchen->max_customers; i++) {
                     pthread_mutex_lock(&kitchen->shared.mutex_counters);
                     CustomerStatus current_status = kitchen->customers[i].status;
+
+
                     pthread_mutex_unlock(&kitchen->shared.mutex_counters);
                     
                     //ricerca di un cliente in attesa del cibo (ORDER_TAKEN)
@@ -465,8 +515,9 @@ void *waiter_t(void *arg){
                         if (slack < min_slack) {
                             min_slack = slack;
                             index = i;
+                            target_id = kitchen->customers[i].id;
                         }   
-                    pthread_mutex_unlock(&kitchen->customers[i].mutex_patience);
+                        pthread_mutex_unlock(&kitchen->customers[i].mutex_patience);
                     }
                 }
                 
@@ -482,12 +533,12 @@ void *waiter_t(void *arg){
                     pthread_mutex_unlock(&kitchen->customers[index].mutex_patience);
                     
                     if (entertainment > 0) {
-                        printf("Cameriere %d intrattiene cliente %d, livello di pazienza sale di %d\n", waiter_id, kitchen->customers[index].id, entertainment);
+                        printf("Cameriere %d intrattiene cliente %d, livello di pazienza sale di %d\n", waiter_id, target_id, entertainment);
                     } else if(entertainment < 0){
                         int calo = entertainment * -1;  //valori a video sempre positivi
-                        printf("Cameriere %d infastidisce cliente %d, livello di pazienza scende di %d\n", waiter_id, kitchen->customers[index].id, calo);
+                        printf("Cameriere %d infastidisce cliente %d, livello di pazienza scende di %d\n", waiter_id, target_id, calo);
                     } else {
-                        printf("Cameriere %d interagisce con cliente %d, nessun effetto sulla pazienza\n", waiter_id, kitchen->customers[index].id);                       
+                        printf("Cameriere %d interagisce con cliente %d, nessun effetto sulla pazienza\n", waiter_id, target_id);                       
                     }
                 }
                 usleep(BACKOFF_TIME / kitchen->shared.game_speed);
@@ -521,9 +572,9 @@ void *customer_t(void *arg){
     }
 
     int load_factor = shared->state.customers_in_restaurant;    // margine base proporzionale al carico attuale del ristorante
-    int base_patience = customer->total_cooking_time + (customer->total_cooking_time / 10) * load_factor;
+    int base_patience = customer->total_cooking_time + (customer->total_cooking_time / 5) * load_factor;
     int random_range = customer->total_cooking_time;
-    customer->patience_level = base_patience + (rand_r(&random_seed) % random_range);
+    customer->patience_level = base_patience + (rand_r(&random_seed) % random_range) + 1;
     pthread_mutex_unlock(&shared->mutex_counters);
 
     printf("Customer thread started, customer_id=%d, patience_level=%d\n", customer->id, customer->patience_level);
@@ -569,7 +620,6 @@ void *customer_t(void *arg){
  
     pthread_mutex_lock(&shared->mutex_counters);
     customer->status = CUSTOMER_LEFT;//cliente se ne va
-    shared->state.customers_in_restaurant--;
     pthread_mutex_unlock(&shared->mutex_counters);
     //valori salvati in una "istantanea" prima che il cliente lasci il ristorante, evita che si modifichino erroneamente
     pthread_mutex_lock(&customer->mutex_patience);
@@ -577,25 +627,33 @@ void *customer_t(void *arg){
     int final_patience_level = customer->patience_level;
     pthread_mutex_unlock(&customer->mutex_patience);
 
-    if(final_time_to_serve >= final_patience_level){
-        pthread_mutex_lock(&shared->mutex_counters);
-        shared->state.customers_left_unserved++;
-        pthread_mutex_unlock(&shared->mutex_counters);
-        pthread_mutex_lock(&mutex_score);
-        //PENALITA' SE CLIENTE NON SERVITO
-        score -= (int)ceil(customer->total_price*(log2(1 + ((double)final_patience_level / (1 + customer->number_of_dishes_served)))));
-        printf("Customer thread lefted, customer_id=%d has run out of patience\n SCORE: %d\n", customer->id, score);
-        pthread_mutex_unlock(&mutex_score);
-    } else if(customer->number_of_dishes_served==ORDER_SIZE){
+    if (customer->number_of_dishes_served == ORDER_SIZE){
         pthread_mutex_lock(&mutex_score);
         //PREMIO PER CLIENTE COMPLETAMENTE SERVITO
         score += (int)ceil(customer->total_price*(1 - ((double)final_time_to_serve / final_patience_level)));
-        printf("Customer thread lefted, customer_id=%d has been completely served\n SCORE: %d\n", customer->id, score);
+        int current_score = score;
         pthread_mutex_unlock(&mutex_score);
+        printf("Customer thread lefted, customer_id=%d has been completely served\n SCORE: %d\n", customer->id, current_score);
+    } else if (final_time_to_serve >= final_patience_level){
+        pthread_mutex_lock(&shared->mutex_counters);
+        shared->state.customers_left_unserved++;
+        pthread_mutex_unlock(&shared->mutex_counters);
+
+        pthread_mutex_lock(&mutex_score);
+        //PENALITA' SE CLIENTE NON SERVITO
+        score -= (int)ceil(customer->total_price*(log2(1 + ((double)final_patience_level / (1 + customer->number_of_dishes_served)))));
+        int current_score = score;
+        pthread_mutex_unlock(&mutex_score);
+        printf("Customer thread lefted, customer_id=%d has run out of patience\n SCORE: %d\n", customer->id, current_score);
     }
  
     //posto libero, incrementato il semaforo
     sem_post(&shared->state.sem_free_spots);
+
+    pthread_mutex_lock(&shared->mutex_counters);
+    shared->state.customers_in_restaurant--;
+    pthread_mutex_unlock(&shared->mutex_counters);
+
     pthread_exit(NULL);
 }
 
@@ -633,6 +691,7 @@ void assegna_piatto(Kitchen *kitchen, AssignedDish piatto) {
 
 int ordinazioni(Kitchen *kitchen, WaiterArgs *waiter_arg) {
     int idx = -1;
+    int local_customer_id = -1;
 
     //cerca e reclama nello stesso lock: altrimenti due camerieri potrebbero "vedere" lo stesso cliente in attesa e prenderlo entrambi
     pthread_mutex_lock(&kitchen->shared.mutex_counters);
@@ -650,13 +709,14 @@ int ordinazioni(Kitchen *kitchen, WaiterArgs *waiter_arg) {
     }
     if (idx != -1) {
         kitchen->customers[idx].status = ORDER_TAKEN;
+        local_customer_id = kitchen->customers[idx].id;
     }
     pthread_mutex_unlock(&kitchen->shared.mutex_counters);
 
     if (idx == -1) return 0; // nessuno in attesa -> qui entra l'intrattenimento
 
     Customer *cliente = &kitchen->customers[idx];
-    printf("Cameriere %d ha preso l'ordine del cliente %d\n", waiter_arg->waiter_id, cliente->id);
+    printf("Cameriere %d ha preso l'ordine del cliente %d\n", waiter_arg->waiter_id, local_customer_id);
 
     pthread_mutex_lock(&cliente->mutex_patience);
     int current_patience = cliente->patience_level;
@@ -712,7 +772,7 @@ void priority_update(Kitchen *kitchen, CookQueue *coda) {
         return; //niente da confrontare/ordinare
     }
 
-    //1) ricalcolo priorità/slack aggiornati per ogni piatto in coda
+    //ricalcolo priorità/slack aggiornati per ogni piatto in coda
     for (int i = 0; i < coda->count; i++) {
         int curr_idx = (coda->head + i) % MAX_COOK_QUEUE;
         AssignedDish *dish = &coda->items[curr_idx];
@@ -732,9 +792,7 @@ void priority_update(Kitchen *kitchen, CookQueue *coda) {
         dish->priority = current_priority;
     }
 
-    //2) selection sort sulla coda circolare, per priorità decrescente a partire da head
-    //   costo O(count^2), accettabile perché MAX_COOK_QUEUE=50 e coda->mutex_queue è già
-    //   detenuto dal chiamante (cook_t), quindi nessun altro thread tocca la coda nel frattempo
+    //selection sort sulla coda circolare, per priorità decrescente a partire da head
     for (int i = 0; i < coda->count - 1; i++) {
         int best_logical = i;
         int best_phys = (coda->head + i) % MAX_COOK_QUEUE;
@@ -776,4 +834,43 @@ void periodic_print_status(Kitchen *k) {
     }
 
     printf("=== PERIODIC UPDATE ===\nScore: %d | Customers in restaurant: %d | Spawned: %d/%d (%.1f%%)\n", current_score, in_restaurant, spawned, total, percentage);
+}
+
+//libera tutta la memoria allocata dinamicamente in init_kitchen e distrugge mutex/semafori.
+void cleanup_kitchen(Kitchen *k) {
+    for (int i = 0; i < k->resources_size; i++) {
+        for (int j = 0; j < k->resources[i].total_quantity; j++) {
+            pthread_mutex_destroy(&k->resources[i].units[j].mutex_res);
+        }
+    }
+
+    //code dei cuochi
+    for (int i = 0; i < k->num_cooks; i++) {
+        pthread_mutex_destroy(&k->cook_queues[i].mutex_queue);
+        sem_destroy(&k->cook_queues[i].sem_empty);
+        sem_destroy(&k->cook_queues[i].sem_full);
+    }
+    free(k->cook_queues);
+
+    //clienti (slot)
+    for (int i = 0; i < k->max_customers; i++) {
+        pthread_mutex_destroy(&k->customers[i].mutex_patience);
+    }
+    free(k->customers);
+
+    //mailbox dei camerieri (incluso il buffer items allocato dinamicamente)
+    for (int i = 0; i < k->num_waiters; i++) {
+        free(k->waiter_mailboxes[i].items);
+        pthread_mutex_destroy(&k->waiter_mailboxes[i].mutex_notify);
+        sem_destroy(&k->waiter_mailboxes[i].sem_notify);
+    }
+    free(k->waiter_mailboxes);
+
+    //parte condivisa
+    pthread_mutex_destroy(&k->shared.mutex_counters);
+    sem_destroy(&k->shared.state.sem_free_spots);
+    sem_destroy(&k->shared.sem_orders);
+
+    //lavandino
+    pthread_mutex_destroy(&k->sink_mutex);
 }

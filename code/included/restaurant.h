@@ -8,6 +8,7 @@
 #include <semaphore.h>
 #include <string.h>
 #include <math.h>
+#include <limits.h>
 #include <signal.h>
 #include <time.h>
 
@@ -17,7 +18,7 @@
 #define MAX_MENU_SIZE 50
 #define ORDER_SIZE 3  //massimo numero di piatti in un ordine di un cliente
 #define MAX_COOK_QUEUE 50   //massimo numero di comande PER OGNI CUOCO
-#define MAX_CUSTOMER 10      //massimo numero di clienti contemporanei nel ristorante (tavoli)----fittizia
+#define MAX_CUSTOMER 10      //massimo numero di clienti contemporanei nel ristorante (tavoli)
 
 // MAX_RESOURCES_SIZE non è più "numero di righe di resources.csv" ma "numero massimo
 // di UNITA' FISICHE totali" (es. resources.csv con burner,4 genera 4 struct Resource
@@ -66,7 +67,6 @@ typedef struct {
     int clean_time;
     int total_quantity;
     ResourceUnit units[MAX_RESOURCES_SIZE];
-    pthread_mutex_t mutex_group;
 } ResourceGroup;
 
 typedef struct {
@@ -84,7 +84,7 @@ typedef struct {
     int ready;  // 0 = in lavorazione, 1 = pronto, -1 = fallito (risorse non trovate)
     int table_slot; //indice da 0 a 9
     int waiter_id;  //permette la comunicazione tra cuochi e camerieri
-    int dirty_penalty; //se il piatto è stato cucinato (e consegnato) con risorse sporche
+    double dirty_penalty; //se il piatto è stato cucinato (e consegnato) con risorse sporche
     int cleaning_time_required; //somma dei tempi di pulizia delle risorse necessarie alla preparazione del piatto
     double epsilon;
     double slack;
@@ -93,8 +93,11 @@ typedef struct {
 
 //struct per la segnalazione da parte dei cuochi per piatti pronti
 typedef struct {
-    AssignedDish items[ORDER_SIZE * MAX_CUSTOMER];
+    AssignedDish *items;  //allocato dinamicamente
+    int capacity;   //dimensione di items: ORDER_SIZE * max customer
     int count;  //numero di notifiche presenti nella mailbox
+    int head;       //Indice di estrazione (cameriere)
+    int tail;       //Indice di inserimento (cuoco)
     pthread_mutex_t mutex_notify;   //per proteggere operazioni sulle mailbox e sulla variabile count
     sem_t sem_notify;   //per la logica di "attesa attiva"
 } WaiterMailbox;
@@ -141,7 +144,7 @@ typedef struct {
 
 typedef struct {
     pthread_mutex_t mutex_counters;     //protegge variabili ingressi e uscite fisiche (2 mutex così persone non rimangono bloccate se si sta aggiornando lo score)
-    int game_speed;
+    double game_speed;
     Menu *menu;  
     RestaurantState state; 
     sem_t sem_orders; //indica se c'è un cliente che attende di dare l'ordine, serve al cameriere -> da modificare poi per gestire l'intrattenimento
@@ -183,13 +186,13 @@ typedef struct {
 void converti_env(int *var, char *env_var);
 void converti_seed(unsigned int *seed, char *env_seed);
 void converti_speed(double *speed, char *env_speed);
-void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, int game_speed, int num_waiters);
+void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, double game_speed, int num_waiters);
 void assegna_piatto(Kitchen *kitchen, AssignedDish piatto);
 int ordinazioni(Kitchen *kitchen, WaiterArgs *waiter_arg);
 void servi_piatto(Kitchen *kitchen, int table_slot, AssignedDish comanda);
-void handler(int signum);
 void priority_update(Kitchen *kitchen, CookQueue *coda);
 void periodic_print_status(Kitchen *k);
+void cleanup_kitchen(Kitchen *k);
 
 //funzioni dei thread
 void *cook_t(void *arg);

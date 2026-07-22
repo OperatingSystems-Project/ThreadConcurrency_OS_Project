@@ -1,4 +1,5 @@
-#define _GNU_SOURCE //NB: DA RIMUOVERE PRIMA DI CONSEGNARE!!!
+#define _POSIX_C_SOURCE 200809L
+#define _DEFAULT_SOURCE
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -106,8 +107,8 @@ int main() {
     printf("num_waiters=%d\n", num_waiters);
     printf("max_customers=%d\n", max_customers);
     printf("total_customers=%d\n", total_customers);
-    printf("game_speed=%d\n", game_speed);
-    printf("random_seed=%d\n", random_seed);
+    printf("game_speed=%f\n", game_speed);
+    printf("random_seed=%u\n", random_seed);
 
     //registro PID (per status.h)
     FILE *pid_file = fopen("/tmp/restaurant.pid", "w");
@@ -184,7 +185,6 @@ int main() {
         }
     }
 
-
     printf("\nInizio simulazione...\n\n");
     //inizializzazione cucina
     Kitchen kitchen;
@@ -198,9 +198,6 @@ int main() {
         fprintf(stderr, "Errore nella creazione del signal thread\n");
         exit(EXIT_FAILURE);
     }
-    //detach del thread: girerà in background per tutta la durata del programma e scollegato dal main thread
-    //Non servirà fare un join, non vengono allocate risorse
-    pthread_detach(sig_thread);
 
     //inizializzazione thread cuochi
     pthread_t cook_threads[num_cooks];  //tanti thread quanti sono i cuochi
@@ -313,8 +310,10 @@ int main() {
     
     printf("Il ristorante è vuoto. Chiusura in corso...\n");
     pthread_mutex_lock(&mutex_score);
-    printf("Punteggio finale ottenuto: %d\n", score);
+    int final_score = score;
     pthread_mutex_unlock(&mutex_score);
+
+    printf("Punteggio finale ottenuto: %d\n", final_score);
     
     pthread_mutex_lock(&kitchen.shared.mutex_counters);
     kitchen.shared.state.is_closed = 1; //segnalazione per i cuochi
@@ -351,9 +350,16 @@ int main() {
         }
     }
 
+    // Terminazione e attesa sicura del thread dei segnali
+    pthread_cancel(sig_thread);
+    pthread_join(sig_thread, NULL);
+
     //liberazione memoria allocata dinamicamente
     free(cook_args);
     free(waiter_args);
     free(customer_args);
+    //distruzione mutex + liberazione memoria allocata dinamicamente nella variabile (struct) kitchen
+    cleanup_kitchen(&kitchen);
+    pthread_mutex_destroy(&mutex_score);
     return EXIT_SUCCESS;
 }

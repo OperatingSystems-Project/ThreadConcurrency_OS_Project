@@ -18,6 +18,24 @@ verifica_numero() {
     fi  
 }
 
+verifica_unsigned(){
+    local val="$1"
+    if [[ "$val" =~ ^[+]?[0-9]+$ ]]; then
+        return 0
+    else
+        return 1
+    fi
+}
+
+verifica_double() {
+    local val="$1"
+    if [[ "$val" =~ ^[+]?[0-9]*\.?[0-9]+$ ]]; then
+        if awk "BEGIN {exit !($val > 0)}"; then
+            return 0
+        fi
+    fi
+    return 1
+}
 
 sostituisci_csv() {
     local file=$1
@@ -60,8 +78,15 @@ verifica_env() {
                 continue  #se riga vuota, passo alla prossima iterazione del ciclo
             fi
 
+            if [[ "$key" == "GAME_SPEED" ]]; then
+                if verifica_double "$value"; then
+                    export "$key=$value"
+                else
+                    echo "Error: Invalid value for $key in $file file ($value). Please ensure it is a positive number."
+                    return 1
+                fi
         #CONTROLLO NUMERO
-            if verifica_numero "$value"; then
+            elif verifica_numero "$value"; then
                 if verifica_valore "$value"; then
                     export "$key=$value"         
                 else
@@ -70,7 +95,7 @@ verifica_env() {
                 fi
 
         #CONTROLLO FILE CSV
-            else 
+            else
                 sostituisci_csv "$value" "$key"
                 case $? in
                     0)
@@ -205,7 +230,7 @@ elif [[ $# -eq 1 ]]; then
                 ;;
             --game-speed=*)
                 game_speed="${command#*=}"      #estraggo la velocità del gioco
-                if verifica_numero $game_speed; then
+                if verifica_double $game_speed; then
                     export GAME_SPEED="$game_speed"
                     echo "Game speed set to $GAME_SPEED."
                 else
@@ -215,11 +240,11 @@ elif [[ $# -eq 1 ]]; then
                 ;;
             --random-seed=*)
                 random_seed="${command#*=}"     #estraggo il seme casuale
-                if verifica_numero $random_seed; then
+                if verifica_unsigned $random_seed; then
                     export RANDOM_SEED="$random_seed"
                     echo "Random seed set to $RANDOM_SEED."
                 else
-                    echo "Error: Invalid random seed specified. Please provide a positive integer."
+                    echo "Error: Invalid random seed specified. Please provide an unsigned integer."
                     exit 1
                 fi
                 ;;

@@ -14,7 +14,7 @@ case "$command" in
             echo "Source files not found. Please ensure parser.c and main.c exist in code/src/."
             exit 2
         fi
-        gcc code/src/parser.c code/src/main.c code/src/restaurant.c -lpthread -lm -o ristorante       #compila i file e unisce tutto nell'eseguibile ristorante (linker)
+        gcc -Wall -Wextra code/src/parser.c code/src/main.c code/src/restaurant.c -lpthread -lm -o ristorante       #compila i file e unisce tutto nell'eseguibile ristorante (linker)
         if [ $? -ne 0 ]; then
             echo "Compilation failed!"
             exit 6
