@@ -22,6 +22,16 @@ void converti_seed(unsigned int *seed, char *env_seed){
     }
 }
 
+
+void converti_speed(double *speed, char *env_speed){
+    if (env_speed != NULL){
+        *speed = atoi(env_speed);
+    } else {
+        fprintf(stderr, "ERRORE: variabile d'ambiente non impostata!\n");
+        exit (EXIT_FAILURE);       
+    }
+}
+
 // NB: l'inizializzazione delle risorse (creazione di una ResourceGroup per ogni
 // tipo, con le rispettive ResourceUnit e relativi mutex) avviene già interamente
 // dentro parse_resources() in parser.c: non serve più una init_resources() a parte.
@@ -462,7 +472,7 @@ void *waiter_t(void *arg){
                 
                 //cliente trovato = modifica, altrimenti niente
                 if (index != -1) {
-                    int entertainment = (rand_r(&random_seed) % 100) - 5;
+                    int entertainment = (rand_r(&random_seed) % 45) - 10;
                     
                     pthread_mutex_lock(&kitchen->customers[index].mutex_patience);
                     kitchen->customers[index].patience_level += entertainment;
@@ -510,11 +520,9 @@ void *customer_t(void *arg){
         customer->order[i].dish_status = SELECTED;
     }
 
-    int load_factor = shared->state.customers_in_restaurant;
-    // margine base proporzionale al carico attuale del ristorante
-    int base_patience = customer->total_cooking_time + (customer->total_cooking_time / 2) * load_factor;
+    int load_factor = shared->state.customers_in_restaurant;    // margine base proporzionale al carico attuale del ristorante
+    int base_patience = customer->total_cooking_time + (customer->total_cooking_time / 10) * load_factor;
     int random_range = customer->total_cooking_time;
-
     customer->patience_level = base_patience + (rand_r(&random_seed) % random_range);
     pthread_mutex_unlock(&shared->mutex_counters);
 

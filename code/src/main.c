@@ -91,15 +91,16 @@ int main() {
     char *random_seed_env = getenv("RANDOM_SEED");
 
     //inizializzazione variabili di configurazione, conversione da stringa a intero tramite atoi
-    int num_cooks, num_waiters, max_customers, total_customers, game_speed;
+    int num_cooks, num_waiters, max_customers, total_customers;
+    double game_speed;
     unsigned int random_seed;
     //NB: doppio controllo oltre a getenv
     converti_env(&num_cooks, cooks_env);
     converti_env(&num_waiters, waiters_env);
     converti_env(&max_customers, max_customers_sim_env);
     converti_env(&total_customers, total_customers_env);
-    converti_env(&game_speed, game_speed_env);
     converti_seed(&random_seed, random_seed_env);
+    converti_speed(&game_speed, game_speed_env);
     
     printf("num_cooks=%d\n", num_cooks);
     printf("num_waiters=%d\n", num_waiters);
@@ -173,7 +174,6 @@ int main() {
         }
     } else{
         if (menu.menu_size > 0) {
-            int req_count = 0;
             printf("Primo piatto in menu: %s | Prezzo: %d€ | Requisiti: %d\n",
             menu.menu[0].name, menu.menu[0].price, menu.menu[0].req_count);
         }

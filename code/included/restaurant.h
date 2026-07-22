@@ -17,7 +17,7 @@
 #define MAX_MENU_SIZE 50
 #define ORDER_SIZE 3  //massimo numero di piatti in un ordine di un cliente
 #define MAX_COOK_QUEUE 50   //massimo numero di comande PER OGNI CUOCO
-#define MAX_CUSTOMER 10      //massimo numero di clienti contemporanei nel ristorante (tavoli)
+#define MAX_CUSTOMER 10      //massimo numero di clienti contemporanei nel ristorante (tavoli)----fittizia
 
 // MAX_RESOURCES_SIZE non è più "numero di righe di resources.csv" ma "numero massimo
 // di UNITA' FISICHE totali" (es. resources.csv con burner,4 genera 4 struct Resource
@@ -25,8 +25,8 @@
 // quindi 20 non basterebbe più: alziamo il limite lasciando margine futuro.
 #define MAX_RESOURCES_SIZE 64
 
-#define ENTER_PROB 20   //probabilità (inverso) per cui un cameriere intrattiene un cliente
-#define DIRTY_THRESHOLD 3   //soglia di somme di utilizzi consecutivi per risorse usate nella preparazione dello stesso piatto
+#define ENTER_PROB 60   //probabilità (inverso) per cui un cameriere intrattiene un cliente
+#define DIRTY_THRESHOLD 2   //soglia di somme di utilizzi consecutivi per risorse usate nella preparazione dello stesso piatto
 #define BACKOFF_TIME 1000000    //tempo di backoff
 
 //costanti solo in fase di testing
@@ -182,6 +182,7 @@ typedef struct {
 
 void converti_env(int *var, char *env_var);
 void converti_seed(unsigned int *seed, char *env_seed);
+void converti_speed(double *speed, char *env_speed);
 void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, int game_speed, int num_waiters);
 void assegna_piatto(Kitchen *kitchen, AssignedDish piatto);
 int ordinazioni(Kitchen *kitchen, WaiterArgs *waiter_arg);
