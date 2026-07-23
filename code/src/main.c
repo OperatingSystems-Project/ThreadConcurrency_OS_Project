@@ -251,7 +251,7 @@ int main() {
     while(kitchen.shared.state.customers_spawned < kitchen.shared.state.customers_total) { //finché non ho generato tutti i clienti previsti
         usleep((rand_r(&random_seed) % 1000000) / kitchen.shared.game_speed); //attesa random prima di generare un nuovo cliente
 
-        //controllo non bloccante, può stampare periodicamente anche se il ristorante è pieno
+        //controllo non bloccante, può stampare peridicamente anche se il ristorante è pieno
         while (sem_trywait(&kitchen.shared.state.sem_free_spots) != 0) { 
             // Continuiamo a stampare anche mentre aspettiamo che si liberi un posto
             time_t current_time = time(NULL);
@@ -358,7 +358,7 @@ int main() {
     free(cook_args);
     free(waiter_args);
     free(customer_args);
-    //distruzione mutex + liberazione memoria allocata dinamicamente nella variabile (struct) kitchen
+    //distruzione mutex+ liberazione memoria allocata dinamicamente nella variabile (struct) kitchen
     cleanup_kitchen(&kitchen);
     pthread_mutex_destroy(&mutex_score);
     return EXIT_SUCCESS;

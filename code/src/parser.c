@@ -56,12 +56,9 @@ int parse_menu(const char *filename, Dish *menu_array, int *menu_size) {
         dish->cooking_time = atoi(token);
         if (dish->cooking_time <= 0) { fclose(file); return MALFORMED_CSV; }
 
-        //estraggo requisiti (nome[:quantità] separati da ;)
-        //li accumulo prima in un buffer temporaneo (non ancora ordinato), poi li
-        //ordino alfabeticamente e infine li copio in dish->required_resources.
-        //req_count tiene traccia di quante entry sono state effettivamente scritte
-        //(sostituisce il vecchio sentinel name[0]=='\0', non più applicabile perché
-        //required_resources è ora un array di char[], non di struct con campo name)
+        //estraggo requisiti (nome[:quantità] separati da ;) li accumulo prima in un buffer temporaneo (non ancora ordinato), poi li
+        //ordino alfabeticamente e infine li copio in dish->required_resources. req_count tiene traccia di quante entry sono state effettivamente scritte
+        //(sostituisce il vecchio sentinel name[0]=='\0', non più applicabile perché required_resources è ora un array di char[], non di struct con campo name)
         token = strtok(NULL, ",");  //genera un token con i requisiti tutti uniti
         if (token) {
             char temp_reqs[MAX_REQ_PER_DISH][MAX_NAME_LEN];
@@ -86,8 +83,7 @@ int parse_menu(const char *filename, Dish *menu_array, int *menu_size) {
                     resource_name[MAX_NAME_LEN - 1] = '\0';
                 }
 
-                //la quantità richiesta si traduce in altrettante entry ripetute
-                //nel buffer temporaneo (es. burner:2 -> "burner" due volte)
+                //la quantità richiesta si traduce in altrettante entry ripetute nel buffer temporaneo (es. burner:2 -> "burner" due volte)
                 for (int q = 0; q < quantity && req_idx < MAX_REQ_PER_DISH; q++) {
                     strncpy(temp_reqs[req_idx], resource_name, MAX_NAME_LEN - 1);
                     temp_reqs[req_idx][MAX_NAME_LEN - 1] = '\0';
@@ -123,14 +119,11 @@ int parse_menu(const char *filename, Dish *menu_array, int *menu_size) {
     return SUCCESS;
 }
 
-//gemello di sopra ma per le risorse cucina.
-//Ogni riga del csv (resource,quantity,clean_time) diventa UNA ResourceGroup
-//(res_array[count], count = indice di riga/tipo di risorsa, limitato da
-//MAX_RESOURCE_GROUPS). Dentro quella ResourceGroup, "quantity" istanze di
-//ResourceUnit vengono inizializzate (units[0..quantity-1], limitate da
-//MAX_RESOURCES_SIZE), ciascuna con il proprio mutex: è così che si modella
-//la disponibilità concorrente di più unità identiche (es. 4 fornelli = 4
-//ResourceUnit distinte dentro la ResourceGroup "burner", lockabili singolarmente).
+/*gemello di sopra ma per le risorse cucina.
+Ogni riga del csv (resource,quantity,clean_time) diventa UNA ResourceGroup (res_array[count], count = indice di riga/tipo di risorsa, limitato da
+MAX_RESOURCE_GROUPS). Dentro quella ResourceGroup, "quantity" istanze di ResourceUnit vengono inizializzate (units[0..quantity-1], limitate da
+MAX_RESOURCES_SIZE), ciascuna con il proprio mutex: è così che si modella la disponibilità concorrente di più unità identiche (es. 4 fornelli = 4
+ResourceUnit distinte dentro la ResourceGroup "burner", lockabili singolarmente).*/
 int parse_resources(const char *filename, ResourceGroup *res_array, int *res_group_size) {
     FILE *file = fopen(filename, "r");
     if (!file) return FILE_NOT_FOUND; 

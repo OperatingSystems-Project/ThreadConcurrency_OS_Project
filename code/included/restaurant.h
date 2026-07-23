@@ -21,8 +21,7 @@
 #define MAX_CUSTOMER 10      //massimo numero di clienti contemporanei nel ristorante (tavoli)
 
 // MAX_RESOURCES_SIZE non è più "numero di righe di resources.csv" ma "numero massimo
-// di UNITA' FISICHE totali" (es. resources.csv con burner,4 genera 4 struct Resource
-// distinte, una per bruciatore). Con le quantità attuali del csv la somma è 27,
+// di UNITA' FISICHE totali". Con le quantità attuali del csv la somma è 27,
 // quindi 20 non basterebbe più: alziamo il limite lasciando margine futuro.
 #define MAX_RESOURCES_SIZE 64
 
@@ -112,9 +111,6 @@ typedef struct {
     sem_t sem_empty;              //mi dice se ci sono spazi liberi (serve al cameriere) 
     sem_t sem_full;               //serve al cuoco per sapere se c'è qualcosa da cucinare, qunado cameriere insersice una comanda chiama sem_post(&sem_full) e svelgia un cucoco
 } CookQueue;
-//NB al moemnto utilizziamo due semafori
-//variabile 1: monitor con condition varibaile-->pthread_cond_t cond_not_empty;
-//variabile 2: usare una lista concatenata e fare malloc e free ogni volta ceh arriva e sparisce una comanda, invece di un array
 
 typedef struct {
     int id;

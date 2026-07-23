@@ -46,9 +46,7 @@ void converti_speed(double *speed, char *env_speed){
     }
 }
 
-// NB: l'inizializzazione delle risorse (creazione di una ResourceGroup per ogni
-// tipo, con le rispettive ResourceUnit e relativi mutex) avviene già interamente
-// dentro parse_resources() in parser.c: non serve più una init_resources() a parte.
+// NB: l'inizializzazione delle risorse avviene già interamente dentro parse_resources() in parser.c: non serve più una init_resources() a parte.
 
 void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, double game_speed, int num_waiters) {
     k->resources = resources;
@@ -127,7 +125,7 @@ void *cook_t(void *arg){
     int cook_id = cook_arg->cook_id;
     Kitchen *kitchen = cook_arg->kitchen;
     CookQueue *coda= &kitchen->cook_queues[cook_id]; //coda per cuoco secifico
-    ResourceUnit *assigned_resources[MAX_REQ_PER_DISH] = {NULL}; //inizializzo l'array di puntatori alle risorse assegnate al cuoco per cucinare il piatto corrente a NULL
+    ResourceUnit *assigned_resources[MAX_REQ_PER_DISH] = {NULL}; //inizializzo l'array di puntatori alle risorse assegmate al cuoco per cucinare il piatto corrente a NULL
  
     printf("Cook thread started, cook_id=%d\n", cook_id);
  
@@ -331,7 +329,7 @@ void *cook_t(void *arg){
                 usleep((comanda.dish_ordered.cooking_time * 1000000) / kitchen->shared.game_speed);
                 printf("cuoco %d ha finito %s per cliente %d...\n", cook_id, comanda.dish_ordered.name, comanda.customer_id);
 
-                //lavaggio post cottura (se possibile, non bloccante)
+                //lavaggio post cottura
                 int washed = 0;
                 if (pthread_mutex_trylock(&kitchen->sink_mutex) == 0) {
                     usleep((comanda.cleaning_time_required * 1000000) / kitchen->shared.game_speed);
@@ -378,7 +376,7 @@ void *cook_t(void *arg){
                     printf("Cuoco %d butta via %s perché il cliente %d se n'è andato.\n", cook_id, comanda.dish_ordered.name, comanda.customer_id);
                 }
             } else {
-                //NESSUN piatto in tutta la coda ha le risorse necessarie disponibili (STALLO).
+                //NESSUN piatto in tutta la coda ha le risorse necessari disponibili (STALLO).
                 pthread_mutex_unlock(&coda->mutex_queue);
                 sem_post(&coda->sem_full);
                 usleep(BACKOFF_TIME / kitchen->shared.game_speed); //backoff
@@ -571,7 +569,7 @@ void *customer_t(void *arg){
         customer->order[i].dish_status = SELECTED;
     }
 
-    int load_factor = shared->state.customers_in_restaurant;    // margine base proporzionale al carico attuale del ristorante
+    int load_factor = shared->state.customers_in_restaurant;    // margine base proporzinale al carico attuale del ristorante
     int base_patience = customer->total_cooking_time + (customer->total_cooking_time / 5) * load_factor;
     int random_range = customer->total_cooking_time;
     customer->patience_level = base_patience + (rand_r(&random_seed) % random_range) + 1;
