@@ -11,6 +11,7 @@
 #include <limits.h>
 #include <signal.h>
 #include <time.h>
+#include <stdatomic.h>
 
 #define MAX_NAME_LEN 64  //massimo reale=19, impostiamo 64 per dare margine futuro
 #define MAX_REQ_PER_DISH 10  //stessa cosa che vale per sopra
@@ -32,8 +33,7 @@
 //costanti solo in fase di testing
 #define PRINT_ALL 1
 
-extern int score;  //variabile globale per il punteggio
-extern pthread_mutex_t mutex_score;    //evita che cuochi e clienti modifichino lo score insieme
+extern atomic_int score;  //variabile atomica globale per il punteggio
 
 //stato di una risorsa (una unità)
 typedef enum {
@@ -73,6 +73,7 @@ typedef struct {
     int price;
     int cooking_time;
     char required_resources[MAX_REQ_PER_DISH][MAX_NAME_LEN];
+    int required_resource_idx[MAX_REQ_PER_DISH];    //array di indici per ogni tipo di risorsa
     int req_count; //quante risorse diverse servono
     DishesOrderedStatus dish_status; 
 } Dish;
@@ -135,7 +136,7 @@ typedef struct {
     int customers_total;        //target da raggiungere prima di chiudere
     int customers_left_unserved;        //andati via arrabbiati
     sem_t sem_free_spots;  //semaforo che indica quanti posti liberi ci sono nel ristorante (serve al customer thread per capire se può entrare o no)
-    int is_closed; 
+    atomic_int is_closed; 
 } RestaurantState;
 
 typedef struct {
@@ -143,6 +144,7 @@ typedef struct {
     double game_speed;
     Menu *menu;  
     RestaurantState state; 
+    atomic_int dirty_resources_count;   //contatore delle risorse da pulire
     sem_t sem_orders; //indica se c'è un cliente che attende di dare l'ordine, serve al cameriere -> da modificare poi per gestire l'intrattenimento
 } Restaurant_shared;
 
@@ -177,16 +179,16 @@ typedef struct {
     Customer *customer;   //puntatore allo slot già allocato in kitchen->customers
     unsigned int random_seed;
     Restaurant_shared *shared;
-  } CustomerArgs;
+} CustomerArgs;
 
-void converti_env(int *var, char *env_var);
-void converti_seed(unsigned int *seed, char *env_seed);
-void converti_speed(double *speed, char *env_speed);
+void convert_env(int *var, char *env_var);
+void convert_seed(unsigned int *seed, char *env_seed);
+void convert_speed(double *speed, char *env_speed);
 void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, double game_speed, int num_waiters);
-void assegna_piatto(Kitchen *kitchen, AssignedDish piatto);
-int ordinazioni(Kitchen *kitchen, WaiterArgs *waiter_arg);
-void servi_piatto(Kitchen *kitchen, int table_slot, AssignedDish comanda);
-void priority_update(Kitchen *kitchen, CookQueue *coda);
+void assign_dish(Kitchen *kitchen, AssignedDish dish);
+int take_orders(Kitchen *kitchen, WaiterArgs *waiter_arg);
+void serve_dish(Kitchen *kitchen, int table_slot, AssignedDish order);
+void priority_update(Kitchen *kitchen, CookQueue *queue);
 void periodic_print_status(Kitchen *k);
 void cleanup_kitchen(Kitchen *k);
 

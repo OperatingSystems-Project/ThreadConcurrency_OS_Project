@@ -1,5 +1,5 @@
-#ifndef TRADUTTORE_H
-#define TRADUTTORE_H
+#ifndef PARSER_H
+#define PARSER_H
 
 #include "restaurant.h"
 

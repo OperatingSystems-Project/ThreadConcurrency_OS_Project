@@ -1,6 +1,6 @@
 #!/bin/bash
 
-verifica_valore() {
+verify_value() {
     local val="$1"
     if [[ "$val" -gt 0 ]]; then
         return 0
@@ -9,7 +9,7 @@ verifica_valore() {
     fi
 }
 
-verifica_numero() {
+verify_number() {
     local val="$1"
     if [[ "$val" =~ ^[+]?[0-9]+$ || "$val" =~ ^[-]?[0-9]+$ ]]; then
         return 0
@@ -18,7 +18,7 @@ verifica_numero() {
     fi  
 }
 
-verifica_unsigned(){
+verify_unsigned(){
     local val="$1"
     if [[ "$val" =~ ^[+]?[0-9]+$ ]]; then
         return 0
@@ -27,7 +27,7 @@ verifica_unsigned(){
     fi
 }
 
-verifica_double() {
+verify_double() {
     local val="$1"
     if [[ "$val" =~ ^[+]?[0-9]*\.?[0-9]+$ ]]; then
         if awk "BEGIN {exit !($val > 0)}"; then
@@ -37,7 +37,7 @@ verifica_double() {
     return 1
 }
 
-sostituisci_csv() {
+subsistute_env() {
     local file=$1
     local var=$2
     if [[ ! -f "$file" ]]; then
@@ -65,8 +65,7 @@ sostituisci_csv() {
     fi
 }
 
-
-verifica_env() {
+verify_env() {
     local file=$1
     if [[ ! -f "$file" ]]; then
         echo "Error: $file file not found. Please create a .env file with the necessary environment variables."
@@ -79,15 +78,15 @@ verifica_env() {
             fi
 
             if [[ "$key" == "GAME_SPEED" ]]; then
-                if verifica_double "$value"; then
+                if verify_double "$value"; then
                     export "$key=$value"
                 else
                     echo "Error: Invalid value for $key in $file file ($value). Please ensure it is a positive number."
                     return 1
                 fi
         #CONTROLLO NUMERO
-            elif verifica_numero "$value"; then
-                if verifica_valore "$value"; then
+            elif verify_number "$value"; then
+                if verify_value "$value"; then
                     export "$key=$value"         
                 else
                     echo "Error: Invalid value for $key in $file file ($value). Please ensure all values are positive integers."
@@ -96,7 +95,7 @@ verifica_env() {
 
         #CONTROLLO FILE CSV
             else
-                sostituisci_csv "$value" "$key"
+                subsistute_env "$value" "$key"
                 case $? in
                     0)
                         export "$key=$value"
@@ -115,9 +114,8 @@ verifica_env() {
     fi
 }
 
-
 if [[ $# -eq 0 ]]; then
-    verifica_env .env
+    verify_env .env
     case $? in
         0)
             echo "Environment variables loaded successfully."
@@ -139,10 +137,10 @@ if [[ $# -eq 0 ]]; then
     esac
 
 elif [[ $# -eq 1 ]]; then             
-    command="$1"
-    if [[ "$command" == --env-file=* ]]; then
-        env_file="${command#*=}"
-            verifica_env $env_file
+    env_argument="$1"
+    if [[ "$env_argument" == --env-file=* ]]; then
+        env_file="${env_argument#*=}"
+            verify_env $env_file
             case $? in
                 0)
                     echo "Environment variables loaded successfully."
@@ -158,11 +156,11 @@ elif [[ $# -eq 1 ]]; then
                     ;; 
             esac
     else
-        verifica_env .env
-        case "$command" in
+        verify_env .env
+        case "$env_argument" in
             --num-cooks=*)
-                num_cooks="${command#*=}"
-                if verifica_numero $num_cooks; then
+                num_cooks="${env_argument#*=}"
+                if verify_number $num_cooks; then
                     export NUM_COOKS="$num_cooks"
                     echo "Number of cooks set to $NUM_COOKS."
                 else
@@ -171,8 +169,8 @@ elif [[ $# -eq 1 ]]; then
                 fi
                 ;;
             --num-waiters=*)  
-                num_waiters="${command#*=}"     #estraggo il numero di camerieri dall'argomento passato
-                if verifica_numero $num_waiters; then
+                num_waiters="${env_argument#*=}"     #estraggo il numero di camerieri dall'argomento passato
+                if verify_number $num_waiters; then
                     export NUM_WAITERS="$num_waiters"
                     echo "Number of waiters set to $NUM_WAITERS."
                 else
@@ -181,8 +179,8 @@ elif [[ $# -eq 1 ]]; then
                 fi
                 ;;
             --max-customers=*)
-                max_customers="${command#*=}"   #estraggo il numero massimo di clienti
-                if verifica_numero $max_customers; then
+                max_customers="${env_argument#*=}"   #estraggo il numero massimo di clienti
+                if verify_number $max_customers; then
                     export MAX_CUSTOMERS="$max_customers"
                     echo "Maximum number of customers set to $MAX_CUSTOMERS."
                 else
@@ -191,8 +189,8 @@ elif [[ $# -eq 1 ]]; then
                 fi
                 ;;
             --total-customers=*)
-                total_customers="${command#*=}" #estraggo il numero totale di clienti
-                if verifica_numero $total_customers; then
+                total_customers="${env_argument#*=}" #estraggo il numero totale di clienti
+                if verify_number $total_customers; then
                     export TOTAL_CUSTOMERS="$total_customers"
                     echo "Total number of customers set to $TOTAL_CUSTOMERS."
                 else
@@ -201,10 +199,10 @@ elif [[ $# -eq 1 ]]; then
                 fi
                 ;;
             --menu-file=*)
-                sostituisci_csv "${command#*=}" "MENU_FILE"
+                subsistute_env "${env_argument#*=}" "MENU_FILE"
                 case $? in
                     0)
-                        export MENU_FILE="${command#*=}"
+                        export MENU_FILE="${env_argument#*=}"
                         ;;
                     2)
                         exit 2
@@ -215,10 +213,10 @@ elif [[ $# -eq 1 ]]; then
                 esac
                 ;;
             --resources-file=*)
-                sostituisci_csv "${command#*=}" "RESOURCES_FILE"
+                subsistute_env "${env_argument#*=}" "RESOURCES_FILE"
                 case $? in
                     0)
-                        export RESOURCES_FILE="${command#*=}"
+                        export RESOURCES_FILE="${env_argument#*=}"
                         ;;
                     2)
                         exit 2
@@ -229,8 +227,8 @@ elif [[ $# -eq 1 ]]; then
                 esac
                 ;;
             --game-speed=*)
-                game_speed="${command#*=}"      #estraggo la velocità del gioco
-                if verifica_double $game_speed; then
+                game_speed="${env_argument#*=}"      #estraggo la velocità del gioco
+                if verify_double $game_speed; then
                     export GAME_SPEED="$game_speed"
                     echo "Game speed set to $GAME_SPEED."
                 else
@@ -239,8 +237,8 @@ elif [[ $# -eq 1 ]]; then
                 fi
                 ;;
             --random-seed=*)
-                random_seed="${command#*=}"     #estraggo il seme casuale
-                if verifica_unsigned $random_seed; then
+                random_seed="${env_argument#*=}"     #estraggo il seme casuale
+                if verify_unsigned $random_seed; then
                     export RANDOM_SEED="$random_seed"
                     echo "Random seed set to $RANDOM_SEED."
                 else

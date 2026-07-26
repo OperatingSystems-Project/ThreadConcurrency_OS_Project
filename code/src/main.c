@@ -8,8 +8,7 @@
 #include "../included/parser.h"
 
 //definizione ed inizializzazione delle variabili globali
-int score = 0;
-pthread_mutex_t mutex_score;
+atomic_int score = 0;
 
 Kitchen *global_kitchen = NULL;
 
@@ -22,15 +21,13 @@ void *signal_handler_thread(void *arg) {
         //sigwait sospende l'esecuzione di questo thread finché non arriva uno dei segnali specificati nel set
         int err = sigwait(set, &sig);
         if (err != 0) {
-            fprintf(stderr, "Errore in sigwait: %d\n", err);
+            fprintf(stderr, "ERROR: sigwait: %d\n", err);
             continue;
         }
 
         if (sig == SIGUSR1 && global_kitchen != NULL) {
             //uso dei mutex per acquisire e leggere le variabili
-            pthread_mutex_lock(&mutex_score);
-            int current_score = score;
-            pthread_mutex_unlock(&mutex_score);
+            int current_score = atomic_load(&score);
 
             pthread_mutex_lock(&global_kitchen->shared.mutex_counters);
             int in_restaurant = global_kitchen->shared.state.customers_in_restaurant;   //customer attualmente nel ristorante (default < 10)
@@ -75,11 +72,9 @@ int main() {
     //SIGUSR1 non sarà visto né dal main thread né dagli altri thread creati in seguito. Maschera che impedisce la loro interruzione tramite SIGUSR1
     int s = pthread_sigmask(SIG_BLOCK, &set, NULL);
     if (s != 0) {
-        fprintf(stderr, "Errore in pthread_sigmask\n");
+        fprintf(stderr, "ERROR: pthread_sigmask\n");
         exit(EXIT_FAILURE);
     }
-
-    pthread_mutex_init(&mutex_score, NULL);
 
     //configurazione variabili d'ambiente
     char *cooks_env = getenv("NUM_COOKS");
@@ -96,12 +91,12 @@ int main() {
     double game_speed;
     unsigned int random_seed;
     //NB: doppio controllo oltre a getenv
-    converti_env(&num_cooks, cooks_env);
-    converti_env(&num_waiters, waiters_env);
-    converti_env(&max_customers, max_customers_sim_env);
-    converti_env(&total_customers, total_customers_env);
-    converti_seed(&random_seed, random_seed_env);
-    converti_speed(&game_speed, game_speed_env);
+    convert_env(&num_cooks, cooks_env);
+    convert_env(&num_waiters, waiters_env);
+    convert_env(&max_customers, max_customers_sim_env);
+    convert_env(&total_customers, total_customers_env);
+    convert_seed(&random_seed, random_seed_env);
+    convert_speed(&game_speed, game_speed_env);
     
     printf("num_cooks=%d\n", num_cooks);
     printf("num_waiters=%d\n", num_waiters);
@@ -113,7 +108,7 @@ int main() {
     //registro PID (per status.h)
     FILE *pid_file = fopen("/tmp/restaurant.pid", "w");
     if (pid_file == NULL) {
-        fprintf(stderr, "ERRORE: impossibile scrivere /tmp/restaurant.pid!\n");
+        fprintf(stderr, "ERROR: impossible to write /tmp/restaurant.pid!\n");
         return EXIT_FAILURE;
     }
     fprintf(pid_file, "%d\n", getpid());
@@ -131,61 +126,61 @@ int main() {
     ResourceGroup resources[MAX_RESOURCE_GROUPS];
     int resources_size = 0;
 
-    printf("AVVIO SIMULATORE RISTORANTE\n\n");
+    printf("STARTING RESTAURANT SIMULATOR\n\n");
 
-    printf("Lettura del file %s in corso...\n", menu_path);
+    printf("Reading file %s...\n", menu_path);
     int menu_status = parse_menu(menu_path, menu.menu, &menu.menu_size);
 
     if (menu_status != SUCCESS) {
         if (menu_status == MALFORMED_CSV) {
-            fprintf(stderr, "ERRORE: Il file %s è malformato!\n", menu_path);
+            fprintf(stderr, "ERROR: File %s is malformed!\n", menu_path);
         } else {
-            fprintf(stderr, "ERRORE: Impossibile aprire %s!\n", menu_path);
+            fprintf(stderr, "ERROR: Impossible to open %s!\n", menu_path);
         }
         return EXIT_FAILURE;
     }
-    printf("Menu caricato con successo. Piatti letti: %d\n\n", menu.menu_size);
+    printf("Menu successfully loaded. Dishes read: %d\n\n", menu.menu_size);
     
     // traduco risorse cucina
-    printf("Lettura del file %s in corso...\n", resources_path);
+    printf("Reading file %s...\n", resources_path);
     int res_status = parse_resources(resources_path, resources, &resources_size);
 
     if (res_status != SUCCESS) {
         if (res_status == MALFORMED_CSV) {
-            fprintf(stderr, "ERRORE: Il file %s è malformato (o supera la capacità massima)!\n", resources_path);
+            fprintf(stderr, "ERROR: The file %s is malformed (or exceeds the maximum capacity)!\n", resources_path);
         } else {
-            fprintf(stderr, "ERRORE: Impossibile aprire %s!\n", resources_path);
+            fprintf(stderr, "ERROR: Impossible to open %s!\n", resources_path);
         }
         return EXIT_FAILURE;
     }
-    printf("Risorse cucina caricate con successo. Unità totali lette: %d\n\n", resources_size);
+    printf("Kitchen resources successfully loaded. Total units read: %d\n\n", resources_size);
 
     // stampa di verifica
-    printf("RIEPILOGO DATI CARICATI\n");
+    printf("SUMMARY OF UPLOADED DATA\n");
     if (PRINT_ALL == 1) {
         printf("Menu:\n");
         for (int i = 0; i < menu.menu_size; i++) {
-            printf("Piatto %d: %s | Prezzo: %d€ | Tempo cottura: %d | Requisiti: %d\n",
+            printf("Dish %d: %s | Price: %d€ | Cooking time: %d | Requirements: %d\n",
                    i + 1, menu.menu[i].name, menu.menu[i].price, menu.menu[i].cooking_time, menu.menu[i].req_count);
         }
-        printf("\nRisorse cucina:\n");
+        printf("\nKitchen resources:\n");
         for (int i = 0; i < resources_size; i++) {
-            printf("Risorsa %d: %s | Tempo pulizia: %d | Quantità totale: %d\n",
+            printf("Resource %d: %s | Cleaning time: %d | Total quantity: %d\n",
                    i + 1, resources[i].name, resources[i].clean_time, resources[i].total_quantity);
         }
     } else{
         if (menu.menu_size > 0) {
-            printf("Primo piatto in menu: %s | Prezzo: %d€ | Requisiti: %d\n",
+            printf("First course on the menu: %s | Price: €%d | Requirements: %d\n",
             menu.menu[0].name, menu.menu[0].price, menu.menu[0].req_count);
         }
 
         if (resources_size > 0) {
-            printf("Prima risorsa disponibile: %s | Tempo pulizia: %d\n",
+            printf("First available resource: %s | Cleanup time: %d\n",
             resources[0].name, resources[0].clean_time);
         }
     }
 
-    printf("\nInizio simulazione...\n\n");
+    printf("\nStarting simulation...\n\n");
     //inizializzazione cucina
     Kitchen kitchen;
     global_kitchen = &kitchen;
@@ -195,7 +190,7 @@ int main() {
     pthread_t sig_thread;
     s = pthread_create(&sig_thread, NULL, signal_handler_thread, (void *)&set);
     if (s != 0) {
-        fprintf(stderr, "Errore nella creazione del signal thread\n");
+        fprintf(stderr, "ERROR: Failed creating the signal thread\n");
         exit(EXIT_FAILURE);
     }
 
@@ -203,7 +198,7 @@ int main() {
     pthread_t cook_threads[num_cooks];  //tanti thread quanti sono i cuochi
     CookArgs *cook_args = malloc(num_cooks * sizeof(CookArgs)); //allocazione dinamica per gli argomenti dei thread cuochi (array di struct CookArgs, uno per ogni thread)
     if (cook_args == NULL) {    //controllo sull'effettiva riuscita della malloc
-        printf("Errore malloc cook_args");
+        printf("ERROR: malloc cook_args");
         exit(EXIT_FAILURE);
     }
     //creazione dei thread cuochi
@@ -212,7 +207,7 @@ int main() {
         cook_args[i].cook_id = i;   //inizializzo l'ID del cuoco per ogni thread (al momento solo nell'argomento, poi nei thread)
     
         if (pthread_create(&cook_threads[i], NULL, cook_t, &cook_args[i]) != 0) {   //controllo sulla riuscita della creazione del thread
-            fprintf(stderr, "Errore nella creazione del thread cuoco %d\n", i);
+            fprintf(stderr, "ERROR: Failed creating chef thread %d\n", i);
             exit(EXIT_FAILURE);
         }
     }
@@ -221,7 +216,7 @@ int main() {
     pthread_t waiter_threads[num_waiters];  //tanti thread quanti sono i camerieri
     WaiterArgs *waiter_args = malloc(num_waiters * sizeof(WaiterArgs)); //allocazione dinamica per gli argomenti dei thread camerieri (array di struct
     if (waiter_args == NULL){
-        printf("Errore malloc waiter_args");
+        printf("ERROR: malloc waiter_args");
         exit(EXIT_FAILURE);
     }
     //creazione dei thread camerieri
@@ -231,7 +226,7 @@ int main() {
         waiter_args[i].waiter_id = i;   //inizializzo l'ID del cameriere per ogni thread (al momento solo nell'argomento, poi nei thread)
 
         if (pthread_create(&waiter_threads[i], NULL, waiter_t, &waiter_args[i]) != 0){
-            fprintf(stderr, "Errore nella creazione del thread cameriere %d\n", i);
+            fprintf(stderr, "ERROR: Failed creating waiter thread %d\n", i);
             exit(EXIT_FAILURE);
         }
     }
@@ -240,7 +235,7 @@ int main() {
     pthread_t customer_threads[max_customers];  //tanti thread quanti sono i clienti
     CustomerArgs *customer_args = malloc(max_customers * sizeof(CustomerArgs)); //allocazione dinamica per gli argomenti dei thread clienti (array di struct CustomerArgs, uno per ogni thread)
     if (customer_args == NULL) {    //controllo sull'effettiva riuscita della malloc
-        printf("Errore malloc customer_args");
+        printf("ERROR: malloc customer_args");
         exit(EXIT_FAILURE);
     }
     
@@ -308,15 +303,10 @@ int main() {
         pthread_mutex_unlock(&kitchen.shared.mutex_counters);
     }
     
-    printf("Il ristorante è vuoto. Chiusura in corso...\n");
-    pthread_mutex_lock(&mutex_score);
-    int final_score = score;
-    pthread_mutex_unlock(&mutex_score);
-
-    printf("Punteggio finale ottenuto: %d\n", final_score);
+    printf("The restaurant is empty. Closing up...\n");
     
     pthread_mutex_lock(&kitchen.shared.mutex_counters);
-    kitchen.shared.state.is_closed = 1; //segnalazione per i cuochi
+    atomic_store(&global_kitchen->shared.state.is_closed, 1); //segnalazione per i cuochi
     pthread_mutex_unlock(&kitchen.shared.mutex_counters);
 
     //risveglio dei cuochi
@@ -327,13 +317,13 @@ int main() {
     //attesa terminazione thread cuochi
     for (int i = 0; i < num_cooks; i++) {
         if (pthread_join(cook_threads[i], NULL) != 0) { //controllo sulla riuscita della terminazione del thread
-            fprintf(stderr, "Errore nella terminazione del thread cuoco %d\n", i);
+            fprintf(stderr, "ERROR: Failed terminating cook thread %d\n", i);
             exit(EXIT_FAILURE);
         }
     }
  
     pthread_mutex_lock(&kitchen.shared.mutex_counters);
-    kitchen.shared.state.is_closed = 2; //segnalazione per i camerieri
+    atomic_store(&global_kitchen->shared.state.is_closed, 2); //segnalazione per i camerieri
     pthread_mutex_unlock(&kitchen.shared.mutex_counters);
     
     //segnalazione ai camerieri nel caso di notifiche restanti o wait sospesi
@@ -345,10 +335,13 @@ int main() {
     //attesa terminazione thread camerieri
     for (int i = 0; i < num_waiters; i++) {
         if (pthread_join(waiter_threads[i], NULL) != 0) { //controllo sulla riuscita della terminazione del thread
-            fprintf(stderr, "Errore nella terminazione del thread cameriere %d\n", i);
+            fprintf(stderr, "ERROR: Failed terminating waiter thread %d\n", i);
             exit(EXIT_FAILURE);
         }
     }
+
+    int final_score = atomic_load(&score);
+    printf("Final score achieved: %d\n", final_score);
 
     // Terminazione e attesa sicura del thread dei segnali
     pthread_cancel(sig_thread);
@@ -360,6 +353,5 @@ int main() {
     free(customer_args);
     //distruzione mutex+ liberazione memoria allocata dinamicamente nella variabile (struct) kitchen
     cleanup_kitchen(&kitchen);
-    pthread_mutex_destroy(&mutex_score);
     return EXIT_SUCCESS;
 }
