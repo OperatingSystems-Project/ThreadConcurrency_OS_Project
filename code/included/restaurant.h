@@ -21,10 +21,9 @@
 #define MAX_COOK_QUEUE 50   //massimo numero di comande PER OGNI CUOCO
 #define MAX_CUSTOMER 10      //massimo numero di clienti contemporanei nel ristorante (tavoli)
 
-// MAX_RESOURCES_SIZE non è più "numero di righe di resources.csv" ma "numero massimo
-// di UNITA' FISICHE totali". Con le quantità attuali del csv la somma è 27,
-// quindi 20 non basterebbe più: alziamo il limite lasciando margine futuro.
-#define MAX_RESOURCES_SIZE 64
+
+
+#define MAX_RESOURCES_SIZE 64 // numero massimo di UNITA' FISICHE totali. Con le quantità attuali del csv la somma è 27
 
 #define ENTER_PROB 60   //probabilità (inverso) per cui un cameriere intrattiene un cliente
 #define DIRTY_THRESHOLD 2   //soglia di somme di utilizzi consecutivi per risorse usate nella preparazione dello stesso piatto
@@ -65,15 +64,15 @@ typedef struct {
     char name[MAX_NAME_LEN];
     int clean_time;
     int total_quantity;
-    ResourceUnit units[MAX_RESOURCES_SIZE];
-} ResourceGroup;
+    ResourceUnit units[MAX_RESOURCES_SIZE]; //trade off, non alloco dinamicamente total_quantity, guadagno su velocità eseuczione (-malloc, free)
+} ResourceGroup;    //scheda di un tipo di risorsa
 
 typedef struct {
     char name[MAX_NAME_LEN];
     int price;
     int cooking_time;
     char required_resources[MAX_REQ_PER_DISH][MAX_NAME_LEN];
-    int required_resource_idx[MAX_REQ_PER_DISH];    //array di indici per ogni tipo di risorsa
+    int required_resource_idx[MAX_REQ_PER_DISH];    //array di indici per ogni tipo di risorsa, veloce---O(1)
     int req_count; //quante risorse diverse servono
     DishesOrderedStatus dish_status; 
 } Dish;
@@ -81,14 +80,14 @@ typedef struct {
 typedef struct {
     Dish dish_ordered;  // indice in menu[]
     int customer_id;     
-    int ready;  // 0 = in lavorazione, 1 = pronto, -1 = fallito (risorse non trovate)
+    int ready;  // 0 = in lavorazione, 1 = pronto, -1 = fallito (risorse non trovate)---> possibile enum?
     int table_slot; //indice da 0 a 9
     int waiter_id;  //permette la comunicazione tra cuochi e camerieri
     double dirty_penalty; //se il piatto è stato cucinato (e consegnato) con risorse sporche
     int cleaning_time_required; //somma dei tempi di pulizia delle risorse necessarie alla preparazione del piatto
-    double epsilon;
-    double slack;
-    double priority;
+    double epsilon; //scheduling EDF, previene divisione per 0
+    double slack;   //scheduling EDF, pazineza rimasta - tempo di cottura
+    double priority;    //scheduling EDF, risultato di priority_update
 } AssignedDish; //comanda, assegnato dinamicamente (qunado cliente ordina) 
 
 //struct per la segnalazione da parte dei cuochi per piatti pronti
@@ -99,7 +98,7 @@ typedef struct {
     int head;       //Indice di estrazione (cameriere)
     int tail;       //Indice di inserimento (cuoco)
     pthread_mutex_t mutex_notify;   //per proteggere operazioni sulle mailbox e sulla variabile count
-    sem_t sem_notify;   //per la logica di "attesa attiva"
+    sem_t sem_notify;   //attesa passiva
 } WaiterMailbox;
 
 typedef struct {
