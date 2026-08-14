@@ -46,7 +46,7 @@ void convert_speed(double *speed, char *env_speed){
     }
 }
 
-// NB: l'inizializzazione delle risorse avviene già interamente dentro parse_resources() in parser.c: non serve più una init_resources() a parte.
+//NB: l'inizializzazione delle risorse avviene già interamente dentro parse_resources() in parser.c: non serve più una init_resources() a parte
 
 void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, double game_speed, int num_waiters) {
     k->resources = resources;
