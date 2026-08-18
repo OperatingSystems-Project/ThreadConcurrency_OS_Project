@@ -206,7 +206,7 @@ void *cook_t(void *arg){
                         int best_k = -1, best_dirty = 0;
                         for(int k=0; k<kitchen->resources[j].total_quantity; k++){
                             //controllo sulle risorse non bloccante, se un cuoco sta usando la risorsa si passa avanti
-                            if (pthread_mutex_trylock(&kitchen->resourcess[j].units[k].mutex_res) != 0) {
+                            if (pthread_mutex_trylock(&kitchen->resources[j].units[k].mutex_res) != 0) {
                                 continue;
                             }
 
