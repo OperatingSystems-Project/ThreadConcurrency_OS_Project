@@ -56,14 +56,14 @@ void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resource
     k->num_waiters = num_waiters;
 
     //inizializzazione dell'array di mailbox = message passing tra thread
-    k->waiter_mailboxes = malloc(num_waiters * sizeof(WaiterMailbox));
+    k->waiter_mailboxes = malloc(num_waiters * sizeof(WaiterMailbox));  //array generale
     if (k->waiter_mailboxes == NULL) {
         printf("Error malloc waiter_mailboxes");
         exit(EXIT_FAILURE);
     }
     for (int i = 0; i < num_waiters; i++) {
         k->waiter_mailboxes[i].capacity = ORDER_SIZE * max_customers;
-        k->waiter_mailboxes[i].items = malloc(k->waiter_mailboxes[i].capacity * sizeof(AssignedDish));
+        k->waiter_mailboxes[i].items = malloc(k->waiter_mailboxes[i].capacity * sizeof(AssignedDish));  //mailbox del cameriere (dimensione: capacity caselle, di assigned dish dimensioni)
         if (k->waiter_mailboxes[i].items == NULL) {
             printf("Error malloc waiter_mailboxes[i].items");
             exit(EXIT_FAILURE);
@@ -202,18 +202,18 @@ void *cook_t(void *arg){
                 for(int req=0; req<tmp_order.dish_ordered.req_count; req++){
                     int res_found = 0;
                     int j = tmp_order.dish_ordered.required_resource_idx[req];
-                    if (j != -1) { //esistenza necessaria della risorsa
+                    if (j != -1) { //esistenza necessaria della risorsa, j dovrebbe essere tra 0 e N-1
                         int best_k = -1, best_dirty = 0;
                         for(int k=0; k<kitchen->resources[j].total_quantity; k++){
                             //controllo sulle risorse non bloccante, se un cuoco sta usando la risorsa si passa avanti
-                            if (pthread_mutex_trylock(&kitchen->resources[j].units[k].mutex_res) != 0) {
+                            if (pthread_mutex_trylock(&kitchen->resourcess[j].units[k].mutex_res) != 0) {
                                 continue;
                             }
 
                             int already_picked = 0;
                             for(int p=0; p<tmp_assigned_count; p++){
                                 if(tmp_assigned_resources[p] == &kitchen->resources[j].units[k]){
-                                    already_picked = 1;
+                                    already_picked = 1;     //ingrediente utilizzaot per stessa ricetta
                                     break;
                                 }
                             }
@@ -280,7 +280,7 @@ void *cook_t(void *arg){
 
                 pthread_mutex_lock(&kitchen->shared.mutex_counters);
                 int really_gone = (kitchen->customers[order.table_slot].status == CUSTOMER_LEFT || kitchen->customers[order.table_slot].id != order.customer_id);
-                pthread_mutex_unlock(&kitchen->shared.mutex_counters);
+                pthread_mutex_unlock(&kitchen->shared.mutex_counters);  //risoluzione RC
 
                 if (really_gone) {
                     printf("Cook %d throws away %s because customer %d left.\n", cook_id, order.dish_ordered.name, order.customer_id);
@@ -472,7 +472,7 @@ void *waiter_t(void *arg){
             }
         }
 
-        //RICEZIONE NOTIFICHE DA CUOCHI E CONSEGNA PIATTI AI CLIENTI: logica senza polling, non bloccante e senza busy waiting
+        //ricezione notifiche senza busy waiting
         while (sem_trywait(&kitchen->waiter_mailboxes[waiter_id].sem_notify) == 0) {
             
             //se sem_trywait restituisce 0, c'è un messaggio
@@ -515,7 +515,6 @@ void *waiter_t(void *arg){
             int prob = rand_r(&random_seed) % 100;
             if (prob > ENTER_PROB) {
                 int min_slack = INT_MAX;
-               
                 int best_idx = -1; //inizializzato a -1 per indicare "nessun cliente trovato"
                 int target_id = -1;
                 
@@ -789,12 +788,12 @@ void priority_update(Kitchen *kitchen, CookQueue *queue) {
     for (int i = 0; i < queue->count; i++) {
         int curr_idx = (queue->head + i) % MAX_COOK_QUEUE;
         AssignedDish *dish = &queue->items[curr_idx];
-
+        
         Customer *customer = &kitchen->customers[dish->table_slot];
 
         pthread_mutex_lock(&customer->mutex_patience);
         int current_patience = customer->patience_level;
-        int current_time_to_serve = customer->time_to_serve; //letto sotto lo stesso lock: era il bug precedente
+        int current_time_to_serve = customer->time_to_serve; 
         pthread_mutex_unlock(&customer->mutex_patience);
 
         int remaining_patience = current_patience - current_time_to_serve;

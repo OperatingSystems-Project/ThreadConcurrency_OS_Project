@@ -66,8 +66,8 @@ void *signal_handler_thread(void *arg) {
 
 int main() {
     sigset_t set;   //definisce le direttive per la ricezione dei segnali, quale segnale (o quali) si attende
-    sigemptyset(&set);
-    sigaddset(&set, SIGUSR1);
+    sigemptyset(&set);  //inizializzazione
+    sigaddset(&set, SIGUSR1);   //aggiunta segnale target
 
     //SIGUSR1 non sarà visto né dal main thread né dagli altri thread creati in seguito. Maschera che impedisce la loro interruzione tramite SIGUSR1
     int s = pthread_sigmask(SIG_BLOCK, &set, NULL);
@@ -212,14 +212,14 @@ int main() {
         }
     }
 
-  //inizializzazione thread camerieri
+  //creazione thread camerieri
     pthread_t waiter_threads[num_waiters];  //tanti thread quanti sono i camerieri
     WaiterArgs *waiter_args = malloc(num_waiters * sizeof(WaiterArgs)); //allocazione dinamica per gli argomenti dei thread camerieri (array di struct
     if (waiter_args == NULL){
         printf("ERROR: malloc waiter_args");
         exit(EXIT_FAILURE);
     }
-    //creazione dei thread camerieri
+    //inizializzazione dei thread camerieri
     for (int i = 0; i < num_waiters; i++) {
         waiter_args[i].kitchen = &kitchen;
         waiter_args[i].random_seed = random_seed + num_cooks + i;
@@ -254,7 +254,7 @@ int main() {
                 periodic_print_status(&kitchen);
                 last_print_time = current_time;
             }
-            usleep(BACKOFF_TIME / 10); // 100ms di attesa passiva per non bruciare la CPU
+            usleep(BACKOFF_TIME / 10); //attesa passiva
         }
         //creazione cliente, un posto viene occupato, operazione thread safe
         pthread_mutex_lock(&kitchen.shared.mutex_counters);
