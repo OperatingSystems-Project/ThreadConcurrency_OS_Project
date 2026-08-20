@@ -139,6 +139,12 @@ int main() {
         }
         return EXIT_FAILURE;
     }
+
+    if (menu.menu_size == 0) {
+    fprintf(stderr, "ERROR: Menu file contains no dishes!\n");
+    return MALFORMED_CSV;
+    }
+
     printf("Menu successfully loaded. Dishes read: %d\n\n", menu.menu_size);
     
     // traduco risorse cucina
@@ -153,6 +159,13 @@ int main() {
         }
         return EXIT_FAILURE;
     }
+
+    if (resources_size == 0) {
+    fprintf(stderr, "ERROR: Resources file contains no resources!\n");
+    return MALFORMED_CSV;
+    }
+
+
     printf("Kitchen resources successfully loaded. Total units read: %d\n\n", resources_size);
 
     // stampa di verifica
