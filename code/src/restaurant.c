@@ -16,7 +16,7 @@ void convert_env(int *var, char *env_var) {
         }
     } else {
         fprintf(stderr, "ERROR: Environment variable not set!\n");
-        exit (EXIT_FAILURE);       
+        exit (VARIABLE_NOT_SET);       
     }
 }
 
@@ -29,7 +29,7 @@ void convert_seed(unsigned int *seed, char *env_seed){
         }
     } else {
         fprintf(stderr, "ERROR: Environment variable not set!\n");
-        exit (EXIT_FAILURE);       
+        exit (VARIABLE_NOT_SET);       
     }
 }
 
@@ -42,7 +42,7 @@ void convert_speed(double *speed, char *env_speed){
         }
     } else {
         fprintf(stderr, "ERROR: Environment variable not set!\n");
-        exit (EXIT_FAILURE);       
+        exit (VARIABLE_NOT_SET);       
     }
 }
 
@@ -59,14 +59,14 @@ void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resource
     k->waiter_mailboxes = malloc(num_waiters * sizeof(WaiterMailbox));  //array generale
     if (k->waiter_mailboxes == NULL) {
         printf("Error malloc waiter_mailboxes");
-        exit(EXIT_FAILURE);
+        exit(ALLOCATION_ERROR);
     }
     for (int i = 0; i < num_waiters; i++) {
         k->waiter_mailboxes[i].capacity = ORDER_SIZE * max_customers;
         k->waiter_mailboxes[i].items = malloc(k->waiter_mailboxes[i].capacity * sizeof(AssignedDish));  //mailbox del cameriere (dimensione: capacity caselle, di assigned dish dimensioni)
         if (k->waiter_mailboxes[i].items == NULL) {
             printf("Error malloc waiter_mailboxes[i].items");
-            exit(EXIT_FAILURE);
+            exit(ALLOCATION_ERROR);
         }
         k->waiter_mailboxes[i].count = 0;
         k->waiter_mailboxes[i].head = 0;
@@ -94,7 +94,7 @@ void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resource
     k->cook_queues = malloc(num_cooks * sizeof(CookQueue));
     if (k->cook_queues == NULL) {
         printf("Errore malloc cook_queues");
-        exit(EXIT_FAILURE);
+        exit(ALLOCATION_ERROR);
     }
     for (int i = 0; i < num_cooks; i++) {
         k->cook_queues[i].head = 0;
@@ -109,7 +109,7 @@ void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resource
     k->customers = malloc(max_customers * sizeof(Customer));
     if (k->customers == NULL) {
         printf("Error malloc customers");
-        exit(EXIT_FAILURE);
+        exit(ALLOCATION_ERROR);
     } 
  
     for (int i = 0; i < max_customers; i++) {
@@ -515,18 +515,16 @@ void *waiter_t(void *arg){
             int prob = rand_r(&random_seed) % 100;
             if (prob > ENTER_PROB) {
                 int min_slack = INT_MAX;
-                int best_idx = -1; //inizializzato a -1 per indicare "nessun cliente trovato"
+                int best_idx = -1; // inizializzato a -1 per indicare "nessun cliente trovato"
                 int target_id = -1;
                 
                 for (int i = 0; i < kitchen->max_customers; i++) {
                     pthread_mutex_lock(&kitchen->shared.mutex_counters);
                     CustomerStatus current_status = kitchen->customers[i].status;
-
-
                     pthread_mutex_unlock(&kitchen->shared.mutex_counters);
                     
-                    //ricerca di un cliente in attesa del cibo (ORDER_TAKEN)
-                    if (current_status == ORDER_TAKEN){
+                    // Ricerca di un cliente in attesa del cibo (ORDER_TAKEN)
+                    if (current_status == ORDER_TAKEN) {
                         pthread_mutex_lock(&kitchen->customers[i].mutex_patience);
                         int slack = kitchen->customers[i].patience_level - kitchen->customers[i].time_to_serve;
                         if (slack < min_slack) {
@@ -538,31 +536,49 @@ void *waiter_t(void *arg){
                     }
                 }
                 
-                //cliente trovato = modifica, altrimenti niente
+                // Cliente trovato: riverifica prima di modificare
                 if (best_idx != -1) {
                     int entertainment = (rand_r(&random_seed) % 45) - 10;
-                    
-                    pthread_mutex_lock(&kitchen->customers[best_idx].mutex_patience);
-                    kitchen->customers[best_idx].patience_level += entertainment;
-                    if (kitchen->customers[best_idx].patience_level < 0) {
-                        kitchen->customers[best_idx].patience_level = 0; // lo butto fuori
+                    int customer_valid = 0;
+
+                    // 1. Lock su counters per validare stato e ID
+                    pthread_mutex_lock(&kitchen->shared.mutex_counters);
+                    if (kitchen->customers[best_idx].id == target_id && 
+                        kitchen->customers[best_idx].status == ORDER_TAKEN) {
+                        customer_valid = 1;
                     }
-                    pthread_mutex_unlock(&kitchen->customers[best_idx].mutex_patience);
-                    
-                    if (entertainment > 0) {
-                        printf("Waiter %d entertains customer %d; patience level increases by %d.\n", waiter_id, target_id, entertainment);
-                    } else if(entertainment < 0){
-                        int abs_val_enter = entertainment * -1;  //valori a video sempre positivi
-                        printf("Waiter %d annoys customer %d; patience level drops by %d.\n", waiter_id, target_id, abs_val_enter);
-                    } else {
-                        printf("Waiter %d interacts with customer %d; no effect on patience.\n", waiter_id, target_id);                       
+                    pthread_mutex_unlock(&kitchen->shared.mutex_counters);
+
+                    // 2. Modifica la pazienza solo se è ancora lo stesso cliente
+                    if (customer_valid) {
+                        pthread_mutex_lock(&kitchen->customers[best_idx].mutex_patience);
+                        
+                        // Seconda verifica difensiva sull'ID prima della scrittura
+                        if (kitchen->customers[best_idx].id == target_id) {
+                            kitchen->customers[best_idx].patience_level += entertainment;
+                            if (kitchen->customers[best_idx].patience_level < 0) {
+                                kitchen->customers[best_idx].patience_level = 0; // lo butto fuori
+                            }
+
+                            if (entertainment > 0) {
+                                printf("Waiter %d entertains customer %d; patience level increases by %d.\n", waiter_id, target_id, entertainment);
+                            } else if (entertainment < 0) {
+                                int abs_val_enter = entertainment * -1;
+                                printf("Waiter %d annoys customer %d; patience level drops by %d.\n", waiter_id, target_id, abs_val_enter);
+                            } else {
+                                printf("Waiter %d interacts with customer %d; no effect on patience.\n", waiter_id, target_id);                       
+                            }
+                        }
+                        
+                        pthread_mutex_unlock(&kitchen->customers[best_idx].mutex_patience);
                     }
                 }
                 usleep(BACKOFF_TIME / kitchen->shared.game_speed);
-            } else usleep(BACKOFF_TIME / kitchen->shared.game_speed);    //backoff, evita busy waiting e consumo della CPU
+            } else {
+                usleep(BACKOFF_TIME / kitchen->shared.game_speed); // backoff per evitare busy waiting
+            }
         }
     }
-
     pthread_exit(NULL);
 }   
 
@@ -702,7 +718,7 @@ void assign_dish(Kitchen *kitchen, AssignedDish dish) {
     sem_post(&queue->sem_full);
 }
 
-int take_orders(Kitchen *kitchen, WaiterArgs *waiter_arg) {
+void take_orders(Kitchen *kitchen, WaiterArgs *waiter_arg) {
     int idx = -1;
     int local_customer_id = -1;
 
@@ -726,7 +742,7 @@ int take_orders(Kitchen *kitchen, WaiterArgs *waiter_arg) {
     }
     pthread_mutex_unlock(&kitchen->shared.mutex_counters);
 
-    if (idx == -1) return 0; // nessuno in attesa -> qui entra l'intrattenimento
+    if (idx == -1) return; // nessuno in attesa -> qui entra l'intrattenimento
 
     Customer *customer = &kitchen->customers[idx];
     printf("Waiter %d took customer %d's order.\n", waiter_arg->waiter_id, local_customer_id);
@@ -755,7 +771,6 @@ int take_orders(Kitchen *kitchen, WaiterArgs *waiter_arg) {
         // Mando il piatto direttamente alla cucina
         assign_dish(kitchen, assigned_dish); 
     }
-    return 1;
 }
 
 void serve_dish(Kitchen *kitchen, int table_slot, AssignedDish order) {

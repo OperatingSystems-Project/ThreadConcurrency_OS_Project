@@ -185,7 +185,7 @@ void convert_seed(unsigned int *seed, char *env_seed);
 void convert_speed(double *speed, char *env_speed);
 void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, double game_speed, int num_waiters);
 void assign_dish(Kitchen *kitchen, AssignedDish dish);
-int take_orders(Kitchen *kitchen, WaiterArgs *waiter_arg);
+void take_orders(Kitchen *kitchen, WaiterArgs *waiter_arg);
 void serve_dish(Kitchen *kitchen, int table_slot, AssignedDish order);
 void priority_update(Kitchen *kitchen, CookQueue *queue);
 void periodic_print_status(Kitchen *k);

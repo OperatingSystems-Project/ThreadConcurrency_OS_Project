@@ -37,7 +37,7 @@ verify_double() {
     return 1
 }
 
-subsistute_env() {
+substitute_csv() {
     local file=$1
     local var=$2
     if [[ ! -f "$file" ]]; then
@@ -67,6 +67,21 @@ subsistute_env() {
 
 verify_env() {
     local file=$1
+
+    local required_params=(
+        "NUM_COOKS"
+        "NUM_WAITERS"
+        "MAX_CUSTOMERS"
+        "TOTAL_CUSTOMERS"
+        "MENU_FILE"
+        "RESOURCES_FILE"
+        "GAME_SPEED"
+        "RANDOM_SEED"
+    )
+
+    local found=(0 0 0 0 0 0 0 0)
+
+
     if [[ ! -f "$file" ]]; then
         echo "Error: $file file not found. Please create a .env file with the necessary environment variables."
         return 2
@@ -76,6 +91,14 @@ verify_env() {
             if [[ -z "$key" ]]; then        
                 continue  #se riga vuota, passo alla prossima iterazione del ciclo
             fi
+
+            #controllo che ci siano tutti i parametri
+            for i in "${!required_params[@]}"; do
+                if [[ "$key" == "${required_params[$i]}" ]]; then
+                    found[$i]=1
+                    break
+                fi
+            done
 
             if [[ "$key" == "GAME_SPEED" ]]; then
                 if verify_double "$value"; then
@@ -95,7 +118,7 @@ verify_env() {
 
         #CONTROLLO FILE CSV
             else
-                subsistute_env "$value" "$key"
+                substitute_csv "$value" "$key"
                 case $? in
                     0)
                         export "$key=$value"
@@ -110,6 +133,14 @@ verify_env() {
                 esac
             fi
         done < $1
+
+        for i in "${!required_params[@]}"; do
+            if [[ "${found[$i]}" -eq 0 ]]; then
+                echo "Error: Missing required parameter ${required_params[$i]} in $file."
+                return 1
+            fi
+        done
+        
         return 0
     fi
 }
@@ -160,7 +191,7 @@ elif [[ $# -eq 1 ]]; then
         case "$env_argument" in
             --num-cooks=*)
                 num_cooks="${env_argument#*=}"
-                if verify_number $num_cooks; then
+                if verify_number "$num_cooks" && verify_value "$num_cooks"; then
                     export NUM_COOKS="$num_cooks"
                     echo "Number of cooks set to $NUM_COOKS."
                 else
@@ -168,9 +199,9 @@ elif [[ $# -eq 1 ]]; then
                     exit 1
                 fi
                 ;;
-            --num-waiters=*)  
-                num_waiters="${env_argument#*=}"     #estraggo il numero di camerieri dall'argomento passato
-                if verify_number $num_waiters; then
+            --num-waiters=*)
+                num_waiters="${env_argument#*=}"
+                if verify_number "$num_waiters" && verify_value "$num_waiters"; then
                     export NUM_WAITERS="$num_waiters"
                     echo "Number of waiters set to $NUM_WAITERS."
                 else
@@ -179,8 +210,8 @@ elif [[ $# -eq 1 ]]; then
                 fi
                 ;;
             --max-customers=*)
-                max_customers="${env_argument#*=}"   #estraggo il numero massimo di clienti
-                if verify_number $max_customers; then
+                max_customers="${env_argument#*=}"
+                if verify_number "$max_customers" && verify_value "$max_customers"; then
                     export MAX_CUSTOMERS="$max_customers"
                     echo "Maximum number of customers set to $MAX_CUSTOMERS."
                 else
@@ -189,8 +220,8 @@ elif [[ $# -eq 1 ]]; then
                 fi
                 ;;
             --total-customers=*)
-                total_customers="${env_argument#*=}" #estraggo il numero totale di clienti
-                if verify_number $total_customers; then
+                total_customers="${env_argument#*=}"
+                if verify_number "$total_customers" && verify_value "$total_customers"; then
                     export TOTAL_CUSTOMERS="$total_customers"
                     echo "Total number of customers set to $TOTAL_CUSTOMERS."
                 else
@@ -199,7 +230,7 @@ elif [[ $# -eq 1 ]]; then
                 fi
                 ;;
             --menu-file=*)
-                subsistute_env "${env_argument#*=}" "MENU_FILE"
+                substitute_csv "${env_argument#*=}" "MENU_FILE"
                 case $? in
                     0)
                         export MENU_FILE="${env_argument#*=}"
@@ -213,7 +244,7 @@ elif [[ $# -eq 1 ]]; then
                 esac
                 ;;
             --resources-file=*)
-                subsistute_env "${env_argument#*=}" "RESOURCES_FILE"
+                substitute_csv "${env_argument#*=}" "RESOURCES_FILE"
                 case $? in
                     0)
                         export RESOURCES_FILE="${env_argument#*=}"

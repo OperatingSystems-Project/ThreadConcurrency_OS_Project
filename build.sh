@@ -31,7 +31,11 @@ case "$command" in
         fi
         ;;
     "run")
-       echo "Running the project via bootstrap..."
+        echo "Running the project via bootstrap..."
+        if  [[ ! -f bootstrap.sh ]]; then
+            echo "Bootstrap file not found."
+            exit 2
+        fi        
         chmod +x bootstrap.sh
         ./bootstrap.sh
         ;;

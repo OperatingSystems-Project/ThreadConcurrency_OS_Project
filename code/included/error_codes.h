@@ -11,5 +11,7 @@
 #define INVALID_ORDER       4
 #define RESOURCE_UNAVAILABLE 5
 #define COMPILATION_ERROR    6
+#define VARIABLE_NOT_SET    7
+#define ALLOCATION_ERROR    8
 
 #endif

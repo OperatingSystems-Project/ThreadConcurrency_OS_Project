@@ -134,10 +134,11 @@ int main() {
     if (menu_status != SUCCESS) {
         if (menu_status == MALFORMED_CSV) {
             fprintf(stderr, "ERROR: File %s is malformed!\n", menu_path);
+            return MALFORMED_CSV;
         } else {
             fprintf(stderr, "ERROR: Impossible to open %s!\n", menu_path);
+            return EXIT_FAILURE;
         }
-        return EXIT_FAILURE;
     }
 
     if (menu.menu_size == 0) {
@@ -154,10 +155,11 @@ int main() {
     if (res_status != SUCCESS) {
         if (res_status == MALFORMED_CSV) {
             fprintf(stderr, "ERROR: The file %s is malformed (or exceeds the maximum capacity)!\n", resources_path);
+            return MALFORMED_CSV;
         } else {
             fprintf(stderr, "ERROR: Impossible to open %s!\n", resources_path);
+            return EXIT_FAILURE;
         }
-        return EXIT_FAILURE;
     }
 
     if (resources_size == 0) {
@@ -212,7 +214,7 @@ int main() {
     CookArgs *cook_args = malloc(num_cooks * sizeof(CookArgs)); //allocazione dinamica per gli argomenti dei thread cuochi (array di struct CookArgs, uno per ogni thread)
     if (cook_args == NULL) {    //controllo sull'effettiva riuscita della malloc
         printf("ERROR: malloc cook_args");
-        exit(EXIT_FAILURE);
+        exit(ALLOCATION_ERROR);
     }
     //creazione dei thread cuochi
     for (int i = 0; i < num_cooks; i++) {   //inizializzazione degli argomenti per tutti i thread cuoco
@@ -230,7 +232,7 @@ int main() {
     WaiterArgs *waiter_args = malloc(num_waiters * sizeof(WaiterArgs)); //allocazione dinamica per gli argomenti dei thread camerieri (array di struct
     if (waiter_args == NULL){
         printf("ERROR: malloc waiter_args");
-        exit(EXIT_FAILURE);
+        exit(ALLOCATION_ERROR);
     }
     //inizializzazione dei thread camerieri
     for (int i = 0; i < num_waiters; i++) {
@@ -249,7 +251,7 @@ int main() {
     CustomerArgs *customer_args = malloc(max_customers * sizeof(CustomerArgs)); //allocazione dinamica per gli argomenti dei thread clienti (array di struct CustomerArgs, uno per ogni thread)
     if (customer_args == NULL) {    //controllo sull'effettiva riuscita della malloc
         printf("ERROR: malloc customer_args");
-        exit(EXIT_FAILURE);
+        exit(ALLOCATION_ERROR);
     }
     
     //inizializzazioni variabili di stampa periodica
