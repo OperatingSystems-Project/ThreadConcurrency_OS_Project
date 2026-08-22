@@ -30,7 +30,7 @@
 #define BACKOFF_TIME 1000000    //tempo di backoff
 
 //costanti solo in fase di testing
-#define PRINT_ALL 1
+#define PRINT_ALL 0
 
 extern atomic_int score;  //variabile atomica globale per il punteggio
 

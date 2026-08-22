@@ -138,8 +138,10 @@ void *cook_t(void *arg){
     Kitchen *kitchen = cook_arg->kitchen;
     CookQueue *queue= &kitchen->cook_queues[cook_id]; //coda per cuoco secifico
     ResourceUnit *assigned_resources[MAX_REQ_PER_DISH] = {NULL}; //inizializzo l'array di puntatori alle risorse assegmate al cuoco per cucinare il piatto corrente a NULL
- 
-    printf("Cook thread started, cook_id=%d\n", cook_id);
+
+    if (PRINT_ALL == 1) {
+        printf("Cook thread started, cook_id=%d\n", cook_id);
+    }
  
     while(1){
         int assigned_resources_count=0; //inizializzo il numero di risorse assegnate al cuoco per cucinare il piatto corrente a 0
@@ -153,7 +155,9 @@ void *cook_t(void *arg){
         pthread_mutex_unlock(&queue->mutex_queue);
 
         if(closed && count == 0){
-            printf("Cook %d has ended his shift, he's going home.\n", cook_id);
+            if (PRINT_ALL == 1) {
+                printf("Cook %d has ended his shift, he's going home.\n", cook_id);
+            }
             break;
         }
 
@@ -283,7 +287,9 @@ void *cook_t(void *arg){
                 pthread_mutex_unlock(&kitchen->shared.mutex_counters);  //risoluzione RC
 
                 if (really_gone) {
-                    printf("Cook %d throws away %s because customer %d left.\n", cook_id, order.dish_ordered.name, order.customer_id);
+                    if (PRINT_ALL == 1) {
+                        printf("Cook %d throws away %s because customer %d left.\n", cook_id, order.dish_ordered.name, order.customer_id);
+                    }
                     //liberazione delle risorse
                     for (int j = 0; j < tmp_assigned_count; j++) {
                         pthread_mutex_lock(&tmp_assigned_resources[j]->mutex_res);
@@ -305,7 +311,9 @@ void *cook_t(void *arg){
                 sem_post(&queue->sem_empty); //avviso che si è liberato uno spazio
 
                 //preparazione
-                printf("Cook %d is making %s for customer %d...\n", cook_id, order.dish_ordered.name, order.customer_id);
+                if (PRINT_ALL == 1) {
+                    printf("Cook %d is making %s for customer %d...\n", cook_id, order.dish_ordered.name, order.customer_id);
+                }
                 int dirtiness_level = 0;    //controllo sul livello di sporco per le risorse acquisite  
                 int target_waiter = order.waiter_id;  //riferimento al cameriere che ha portato la comanda
 
@@ -339,7 +347,10 @@ void *cook_t(void *arg){
 
                 //preparazione effettiva (IL TEMPO DI COTTURA)
                 usleep((order.dish_ordered.cooking_time * 1000000) / kitchen->shared.game_speed);
-                printf("Cook %d has prepared %s for customer %d...\n", cook_id, order.dish_ordered.name, order.customer_id);
+
+                if (PRINT_ALL == 1) {
+                    printf("Cook %d has prepared %s for customer %d...\n", cook_id, order.dish_ordered.name, order.customer_id);
+                }
 
                 //lavaggio post cottura
                 int washed = 0;
@@ -390,7 +401,9 @@ void *cook_t(void *arg){
                     
                     pthread_mutex_unlock(&kitchen->waiter_mailboxes[target_waiter].mutex_notify);
                 } else {
-                    printf("Cook %d throws away %s because customer %d left.\n", cook_id, order.dish_ordered.name, order.customer_id);
+                    if (PRINT_ALL == 1) {
+                        printf("Cook %d throws away %s because customer %d left.\n", cook_id, order.dish_ordered.name, order.customer_id);
+                    }
                 }
             } else {
                 //NESSUN piatto in tutta la coda ha le risorse necessari disponibili (STALLO).
@@ -426,7 +439,9 @@ void *cook_t(void *arg){
                                     atomic_fetch_sub(&kitchen->shared.dirty_resources_count, 1);
                                     pthread_mutex_unlock(&kitchen->sink_mutex);
 
-                                    printf("Cook %d is cleaning %s\n", cook_id, kitchen->resources[i].name);
+                                    if (PRINT_ALL == 1) {
+                                        printf("Cook %d is cleaning %s\n", cook_id, kitchen->resources[i].name);
+                                    }
                                     cleaned_something = 1;
                                 }
                             }
@@ -453,7 +468,9 @@ void *waiter_t(void *arg){
     Kitchen *kitchen = waiter_arg->kitchen;
     unsigned int random_seed = waiter_arg->random_seed + waiter_id; //ogni cameriere ha un seme diverso, così non si comportano tutti allo stesso modo
 
-    printf("Waiter thread started, waiter_id=%d\n", waiter_arg->waiter_id);
+    if (PRINT_ALL == 1) {
+        printf("Waiter thread started, waiter_id=%d\n", waiter_arg->waiter_id);
+    }
  
     while(1){
         //SVEGLIA: Controllo se il ristorante sta chiudendo
@@ -467,7 +484,9 @@ void *waiter_t(void *arg){
             pthread_mutex_unlock(&kitchen->waiter_mailboxes[waiter_id].mutex_notify);
             
             if(pending_notifications == 0){
-                printf("Waiter %d has ended his shift, he's going home.\n", waiter_id);
+                if (PRINT_ALL == 1) {
+                    printf("Waiter %d has ended his shift, he's going home.\n", waiter_id);
+                }
                 break;
             }
         }
@@ -500,7 +519,9 @@ void *waiter_t(void *arg){
                 continue; //se il cliente se n'è andato si passa alla notifica successiva (se presente)
             }
             if (order.ready == 1) {
-                printf("Waiter %d serves %s to customer %d\n", waiter_id, order.dish_ordered.name, order.customer_id);
+                if (PRINT_ALL == 1) {
+                    printf("Waiter %d serves %s to customer %d\n", waiter_id, order.dish_ordered.name, order.customer_id);
+                }
                 serve_dish(kitchen, order.table_slot, order);
             } 
         }
@@ -559,14 +580,15 @@ void *waiter_t(void *arg){
                             if (kitchen->customers[best_idx].patience_level < 0) {
                                 kitchen->customers[best_idx].patience_level = 0; // lo butto fuori
                             }
-
-                            if (entertainment > 0) {
-                                printf("Waiter %d entertains customer %d; patience level increases by %d.\n", waiter_id, target_id, entertainment);
-                            } else if (entertainment < 0) {
-                                int abs_val_enter = entertainment * -1;
-                                printf("Waiter %d annoys customer %d; patience level drops by %d.\n", waiter_id, target_id, abs_val_enter);
-                            } else {
-                                printf("Waiter %d interacts with customer %d; no effect on patience.\n", waiter_id, target_id);                       
+                            if (PRINT_ALL == 1) {
+                                if (entertainment > 0) {
+                                    printf("Waiter %d entertains customer %d; patience level increases by %d.\n", waiter_id, target_id, entertainment);
+                                } else if (entertainment < 0) {
+                                    int abs_val_enter = entertainment * -1;
+                                    printf("Waiter %d annoys customer %d; patience level drops by %d.\n", waiter_id, target_id, abs_val_enter);
+                                } else {
+                                    printf("Waiter %d interacts with customer %d; no effect on patience.\n", waiter_id, target_id);                       
+                                }
                             }
                         }
                         
@@ -609,13 +631,17 @@ void *customer_t(void *arg){
     customer->patience_level = base_patience + (rand_r(&random_seed) % random_range) + 1;
     pthread_mutex_unlock(&shared->mutex_counters);
 
-    printf("Customer thread started, customer_id=%d, patience_level=%d\n", customer->id, customer->patience_level);
-
-    printf("Customer %d ordered: ", customer->id);
-    for(int i = 0; i < ORDER_SIZE; i++) {
-        printf("%s, price: %d ", customer->order[i].name, customer->order[i].price);
+    if (PRINT_ALL == 1) {
+        printf("Customer thread started, customer_id=%d, patience_level=%d\n", customer->id, customer->patience_level);
     }
-    printf("\nTotal price: %d\n", customer->total_price);
+
+    if (PRINT_ALL == 1) {
+        printf("Customer %d ordered: ", customer->id);
+        for(int i = 0; i < ORDER_SIZE; i++) {
+            printf("%s, price: %d ", customer->order[i].name, customer->order[i].price);
+        }
+        printf("\nTotal price: %d\n", customer->total_price);
+    }
 
     //cliente è pronto per ordinare
     pthread_mutex_lock(&shared->mutex_counters);
@@ -663,7 +689,9 @@ void *customer_t(void *arg){
         //PREMIO PER CLIENTE COMPLETAMENTE SERVITO
         int reward = (int)ceil(customer->total_price*(1 - ((double)final_time_to_serve / final_patience_level)));
         int current_score = atomic_fetch_add(&score, reward) + reward;  //fetch restituisce il valore di score prima di eseguire la add
-        printf("Customer thread left, customer_id=%d has been completely served\n SCORE: %d\n", customer->id, current_score);
+        if (PRINT_ALL == 1) {
+            printf("Customer thread left, customer_id=%d has been completely served\n SCORE: %d\n", customer->id, current_score);
+        }
 
     } else if (final_time_to_serve >= final_patience_level){
         pthread_mutex_lock(&shared->mutex_counters);
@@ -673,7 +701,9 @@ void *customer_t(void *arg){
         //PENALITA' SE CLIENTE NON SERVITO
         int penalty = (int)ceil(customer->total_price*(log2(1 + ((double)final_patience_level / (1 + customer->number_of_dishes_served)))));
         int current_score = atomic_fetch_sub(&score, penalty) - penalty;
-        printf("Customer thread left, customer_id=%d has run out of patience\n SCORE: %d\n", customer->id, current_score);
+        if (PRINT_ALL == 1) {
+            printf("Customer thread left, customer_id=%d has run out of patience\n SCORE: %d\n", customer->id, current_score);
+        }
     }
  
     //posto libero, incrementato il semaforo
@@ -745,7 +775,9 @@ void take_orders(Kitchen *kitchen, WaiterArgs *waiter_arg) {
     if (idx == -1) return; // nessuno in attesa -> qui entra l'intrattenimento
 
     Customer *customer = &kitchen->customers[idx];
-    printf("Waiter %d took customer %d's order.\n", waiter_arg->waiter_id, local_customer_id);
+    if (PRINT_ALL == 1) {
+        printf("Waiter %d took customer %d's order.\n", waiter_arg->waiter_id, local_customer_id);
+    }
 
     pthread_mutex_lock(&customer->mutex_patience);
     int current_patience = customer->patience_level;
