@@ -255,8 +255,11 @@ int main() {
     }
     
     //inizializzazioni variabili di stampa periodica
-    time_t last_print_time = time(NULL);
-    int print_interval = 3;
+    time_t last_print_time = time(NULL); 
+    int print_interval = 30 / kitchen.shared.game_speed; //intervallo di stampa in secondi, adattato alla velocità del gioco
+    if (print_interval < 1) {
+        print_interval = 1; //minimo intervallo di stampa di 1 secondo (per velocità molto alte)
+    }
 
     while(kitchen.shared.state.customers_spawned < kitchen.shared.state.customers_total) { //finché non ho generato tutti i clienti previsti
         usleep((rand_r(&random_seed) % 1000000) / kitchen.shared.game_speed); //attesa random prima di generare un nuovo cliente
