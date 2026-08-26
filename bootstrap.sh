@@ -87,7 +87,7 @@ verify_env() {
         return 2
     else 
         echo "Loading environment variables from .env file..."
-        while IFS='=' read -r key value; do
+        while IFS='=' read -r key value || [[ -n "$key" ]]; do
             if [[ -z "$key" ]]; then        
                 continue  #se riga vuota, passo alla prossima iterazione del ciclo
             fi
