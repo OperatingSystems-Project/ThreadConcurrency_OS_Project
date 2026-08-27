@@ -76,28 +76,21 @@ int main() {
         exit(EXIT_FAILURE);
     }
 
-    //configurazione variabili d'ambiente
-    char *cooks_env = getenv("NUM_COOKS");
-    char *waiters_env = getenv("NUM_WAITERS");
-    char *max_customers_sim_env = getenv("MAX_CUSTOMERS");
-    char *total_customers_env = getenv("TOTAL_CUSTOMERS");
     char *menu_file_env = getenv("MENU_FILE");
     char *resources_file_env = getenv("RESOURCES_FILE");
-    char *game_speed_env = getenv("GAME_SPEED");
-    char *random_seed_env = getenv("RANDOM_SEED");
 
     //inizializzazione variabili di configurazione, conversione da stringa a intero tramite atoi
     int num_cooks, num_waiters, max_customers, total_customers;
     double game_speed;
     unsigned int random_seed;
-    //NB: doppio controllo oltre a getenv
-    convert_env(&num_cooks, cooks_env);
-    convert_env(&num_waiters, waiters_env);
-    convert_env(&max_customers, max_customers_sim_env);
-    convert_env(&total_customers, total_customers_env);
-    convert_seed(&random_seed, random_seed_env);
-    convert_speed(&game_speed, game_speed_env);
-    
+
+    convert_env(&num_cooks, "NUM_COOKS");
+    convert_env(&num_waiters, "NUM_WAITERS");
+    convert_env(&max_customers, "MAX_CUSTOMERS");
+    convert_env(&total_customers, "TOTAL_CUSTOMERS");
+    convert_seed(&random_seed, "RANDOM_SEED");
+    convert_speed(&game_speed, "GAME_SPEED");
+
     printf("num_cooks=%d\n", num_cooks);
     printf("num_waiters=%d\n", num_waiters);
     printf("max_customers=%d\n", max_customers);
@@ -329,7 +322,7 @@ int main() {
 
     //risveglio dei cuochi
     for (int i = 0; i < num_cooks; i++) {
-        sem_post(&kitchen.cook_queues[i].sem_full);
+        sem_post(&kitchen.cook_queues[i].sem_empty);
     }
 
     //attesa terminazione thread cuochi

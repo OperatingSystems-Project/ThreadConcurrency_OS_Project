@@ -108,8 +108,8 @@ typedef struct {
     int count;
     int total_cooking_time; //algoritmo di assegnazione dei piatti ai cuochi basato sul carico di lavoro in termini di tempo
     pthread_mutex_t mutex_queue;    //controlla che non ci sia cameriere e cuoco che da/prende comanda nello stesso momento
-    sem_t sem_empty;              //mi dice se ci sono spazi liberi (serve al cameriere) 
-    sem_t sem_full;               //serve al cuoco per sapere se c'è qualcosa da cucinare, qunado cameriere insersice una comanda chiama sem_post(&sem_full) e svelgia un cucoco
+    sem_t sem_spot;              //mi dice se ci sono spazi liberi (serve al cameriere) 
+    sem_t sem_empty;               //serve al cuoco per sapere se c'è qualcosa da cucinare, qunado cameriere insersice una comanda chiama sem_post(&sem_empty) e svelgia un cucoco
 } CookQueue;
 
 typedef struct {
@@ -180,9 +180,9 @@ typedef struct {
     Restaurant_shared *shared;
 } CustomerArgs;
 
-void convert_env(int *var, char *env_var);
-void convert_seed(unsigned int *seed, char *env_seed);
-void convert_speed(double *speed, char *env_speed);
+void convert_env(int *var, const char *env_var);
+void convert_seed(unsigned int *seed, const char *env_seed);
+void convert_speed(double *speed, const char *env_speed);
 void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resources_size, int num_cooks, int max_customers, int total_customers, double game_speed, int num_waiters);
 void assign_dish(Kitchen *kitchen, AssignedDish dish);
 void take_orders(Kitchen *kitchen, WaiterArgs *waiter_arg);

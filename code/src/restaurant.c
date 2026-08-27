@@ -7,41 +7,46 @@
 #include "../included/error_codes.h"
 #include "../included/restaurant.h"
 
-void convert_env(int *var, char *env_var) {
-    if (env_var != NULL){
-        *var = atoi(env_var);
+void convert_env(int *var, const char *env_name) {
+    char *env_value = getenv(env_name);
+
+    if (env_value != NULL){*var = atoi(env_value);
+
         if (*var <= 0) {
-            fprintf(stderr, "ERROR: The variable value must be greater than 0!\n");
+            fprintf(stderr, "ERROR: %s value must be greater than 0!\n", env_name);
             exit(INVALID_PARAMETER);
         }
     } else {
-        fprintf(stderr, "ERROR: Environment variable not set!\n");
+        fprintf(stderr, "ERROR: Environment variable %s not set!\n", env_name);
         exit (VARIABLE_NOT_SET);       
     }
 }
 
-void convert_seed(unsigned int *seed, char *env_seed){
-    if (env_seed != NULL){
-        *seed = (unsigned int)strtoul(env_seed, NULL, 10);
+void convert_seed(unsigned int *seed, const char *env_name){
+    char *env_value = getenv(env_name);
+
+    if (env_value != NULL){
+        *seed = (unsigned int)strtoul(env_value, NULL, 10);
         if (*seed == 0) {
-            fprintf(stderr, "ERROR: The variable value must be different from 0!\n");
+            fprintf(stderr, "ERROR: %s value must be different from 0!\n", env_name);
             exit(INVALID_PARAMETER);
         }
     } else {
-        fprintf(stderr, "ERROR: Environment variable not set!\n");
+        fprintf(stderr, "ERROR: Environment variable %s not set!\n", env_name);
         exit (VARIABLE_NOT_SET);       
     }
 }
 
-void convert_speed(double *speed, char *env_speed){
-    if (env_speed != NULL){
-        *speed = atof(env_speed);
+void convert_speed(double *speed, const char *env_name){
+    char *env_value = getenv(env_name);
+
+    if (env_value != NULL){*speed = atof(env_value);
         if (*speed <= 0.0) {
-            fprintf(stderr, "ERROR: GAME_SPEED value must be greater than 0!\n");
+            fprintf(stderr, "ERROR: %s value must be greater than 0!\n", env_name);
             exit(INVALID_PARAMETER);
         }
     } else {
-        fprintf(stderr, "ERROR: Environment variable not set!\n");
+        fprintf(stderr, "ERROR: Environment variable %s not set!\n", env_name);
         exit (VARIABLE_NOT_SET);       
     }
 }
@@ -102,8 +107,8 @@ void init_kitchen(Kitchen *k, Menu *menu, ResourceGroup *resources, int resource
         k->cook_queues[i].count = 0;
         k->cook_queues[i].total_cooking_time = 0;
         pthread_mutex_init(&k->cook_queues[i].mutex_queue, NULL);
-        sem_init(&k->cook_queues[i].sem_empty, 0, MAX_COOK_QUEUE);
-        sem_init(&k->cook_queues[i].sem_full, 0, 0);
+        sem_init(&k->cook_queues[i].sem_spot, 0, MAX_COOK_QUEUE);
+        sem_init(&k->cook_queues[i].sem_empty, 0, 0);
     }
  
     k->customers = malloc(max_customers * sizeof(Customer));
@@ -162,7 +167,7 @@ void *cook_t(void *arg){
         }
 
         //CUOCO CUCINA IL PRIMO PIATTO CHE HA IN CODA (si basa sulla priorità l'ordine, ma sceglie solo ciò che è fattibile)
-        if(sem_trywait(&queue->sem_full)==0){
+        if(sem_trywait(&queue->sem_empty)==0){
         
             pthread_mutex_lock(&queue->mutex_queue);
             priority_update(kitchen, queue);
@@ -217,7 +222,7 @@ void *cook_t(void *arg){
                             int already_picked = 0;
                             for(int p=0; p<tmp_assigned_count; p++){
                                 if(tmp_assigned_resources[p] == &kitchen->resources[j].units[k]){
-                                    already_picked = 1;     //ingrediente utilizzaot per stessa ricetta
+                                    already_picked = 1;     //risorsa utilizzata per stessa ricetta
                                     break;
                                 }
                             }
@@ -235,7 +240,7 @@ void *cook_t(void *arg){
                         }
 
                         if (best_k != -1) {
-                        // Alloca temporaneamente l'unità
+                        //alloca temporaneamente l'unità
                             kitchen->resources[j].units[best_k].status = RES_IN_USE;
                             tmp_assigned_resources[tmp_assigned_count++] = &kitchen->resources[j].units[best_k];
                             tmp_order.cleaning_time_required += kitchen->resources[j].clean_time;
@@ -249,7 +254,7 @@ void *cook_t(void *arg){
                     }
 
                     if (!res_found) {
-                        cookable = 0; // Manca almeno una risorsa fisica, abbandoniamo l'ispezione di questo piatto
+                        cookable = 0; //manca almeno una risorsa fisica, abbandoniamo l'ispezione di questo piatto
                         break;
                     }
                 }
@@ -286,7 +291,7 @@ void *cook_t(void *arg){
                 int really_gone = (kitchen->customers[order.table_slot].status == CUSTOMER_LEFT || kitchen->customers[order.table_slot].id != order.customer_id);
                 pthread_mutex_unlock(&kitchen->shared.mutex_counters);  //risoluzione RC
 
-                if (really_gone) {
+                if (really_gone) {//secondo controllo sulla presenza del cliente
                     if (PRINT_ALL == 1) {
                         printf("Cook %d throws away %s because customer %d left.\n", cook_id, order.dish_ordered.name, order.customer_id);
                     }
@@ -296,7 +301,7 @@ void *cook_t(void *arg){
                         tmp_assigned_resources[j]->status = RES_FREE;
                         pthread_mutex_unlock(&tmp_assigned_resources[j]->mutex_res);
                     }
-                    sem_post(&queue->sem_empty);
+                    sem_post(&queue->sem_spot);
                     continue;
                 }
 
@@ -308,7 +313,7 @@ void *cook_t(void *arg){
                 previous_cleaning_time = tmp_previous_cleaning_time;
                 order.ready = 1;
             
-                sem_post(&queue->sem_empty); //avviso che si è liberato uno spazio
+                sem_post(&queue->sem_spot); //avviso che si è liberato uno spazio
 
                 //preparazione
                 if (PRINT_ALL == 1) {
@@ -408,7 +413,7 @@ void *cook_t(void *arg){
             } else {
                 //NESSUN piatto in tutta la coda ha le risorse necessari disponibili (STALLO).
                 pthread_mutex_unlock(&queue->mutex_queue);
-                sem_post(&queue->sem_full);
+                sem_post(&queue->sem_empty);
                 usleep(BACKOFF_TIME / kitchen->shared.game_speed); //backoff
                 continue;
             }
@@ -609,13 +614,13 @@ void *customer_t(void *arg){
     Customer *customer = customer_arg->customer;
     Restaurant_shared *shared = customer_arg->shared; // il cliente vede SOLO questo, non l'intera Kitchen
     unsigned int random_seed = customer_arg->random_seed + customer->id; //ogni cliente ha un seme diverso, così non si comportano tutti allo stesso modo
-    
+
+    pthread_mutex_lock(&shared->mutex_counters);
     customer->total_price = 0;
     customer->total_cooking_time = 0;
     customer->time_to_serve = 0;
     customer->number_of_dishes_served=0;
 
-    pthread_mutex_lock(&shared->mutex_counters);
     for(int i = 0; i < ORDER_SIZE; i++) {
         int dish = (rand_r(&random_seed) % shared->menu->menu_size); //scelgo un piatto casuale dal menu
         customer->order[i] = shared->menu->menu[dish]; //assegno il piatto scelto all'ordine del cliente
@@ -736,7 +741,7 @@ void assign_dish(Kitchen *kitchen, AssignedDish dish) {
     //aggiunta del piatto nella coda del cuoco scelto
     CookQueue *queue = &kitchen->cook_queues[cook];
     
-    sem_wait(&queue->sem_empty);
+    sem_wait(&queue->sem_spot);
     
     pthread_mutex_lock(&queue->mutex_queue);
     queue->total_cooking_time += dish.dish_ordered.cooking_time;
@@ -745,7 +750,7 @@ void assign_dish(Kitchen *kitchen, AssignedDish dish) {
     queue->count++;
     pthread_mutex_unlock(&queue->mutex_queue);
 
-    sem_post(&queue->sem_full);
+    sem_post(&queue->sem_empty);
 }
 
 void take_orders(Kitchen *kitchen, WaiterArgs *waiter_arg) {
@@ -904,8 +909,8 @@ void cleanup_kitchen(Kitchen *k) {
     //code dei cuochi
     for (int i = 0; i < k->num_cooks; i++) {
         pthread_mutex_destroy(&k->cook_queues[i].mutex_queue);
+        sem_destroy(&k->cook_queues[i].sem_spot);
         sem_destroy(&k->cook_queues[i].sem_empty);
-        sem_destroy(&k->cook_queues[i].sem_full);
     }
     free(k->cook_queues);
 
